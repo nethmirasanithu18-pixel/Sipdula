@@ -769,6 +769,24 @@ body{
 .class-time-actions{display:flex;gap:10px;margin-top:16px}.class-time-actions button{flex:1;padding:12px;border:1px solid #668bff;border-radius:10px;background:#173d77;color:#fff;font-weight:700;cursor:pointer}
 #classTimeEditMessage{min-height:22px;font-size:13px}
 
+
+/* SIPDULA posts */
+.sipdula-posts-section{padding:64px 7%;background:linear-gradient(180deg,#050d20,#081a35)}
+.sipdula-posts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px;max-width:1150px;margin:28px auto 0}
+.sipdula-post-card{overflow:hidden;border:1px solid #4b83c966;border-radius:16px;background:#0a1830;box-shadow:0 10px 30px #0005}
+.sipdula-post-card img{display:block;width:100%;height:210px;object-fit:cover;background:#101d33}
+.sipdula-post-card .post-copy{padding:18px;color:#eaf3ff}
+.sipdula-post-card h3{margin:0 0 10px;color:#80caff}
+.sipdula-post-card p{line-height:1.6;white-space:pre-wrap;margin:0}
+.sipdula-post-card small{display:block;color:#9fb5d3;margin-top:14px}
+#sipdulaPostModal{display:none;position:fixed;inset:0;z-index:10060;background:#000c;align-items:center;justify-content:center;padding:16px}
+#sipdulaPostModal .post-modal-card{width:min(560px,100%);max-height:92vh;overflow:auto;padding:24px;border:1px solid #55baff;border-radius:16px;background:#07152b;color:white}
+#sipdulaPostModal label{display:block;margin:12px 0 6px;color:#cfe4ff}
+#sipdulaPostModal input,#sipdulaPostModal textarea{box-sizing:border-box;width:100%;padding:12px;border:1px solid #52749b;border-radius:9px;background:#050b1c;color:white}
+#sipdulaPostModal textarea{min-height:130px;resize:vertical}
+#sipdulaPostModal .post-actions{display:flex;gap:10px;margin-top:16px}
+#sipdulaPostModal button{flex:1;padding:12px;border:1px solid #668bff;border-radius:9px;background:#173d77;color:white;font-weight:700;cursor:pointer}
+#sipdulaPostMessage{min-height:22px;color:#9ed0ff;font-size:13px}
 </style>
 
 <style>
@@ -1262,6 +1280,15 @@ body{
 </section>
 
 <!-- ================================================= -->
+<!-- SIPDULA POSTS -->
+<!-- ================================================= -->
+<section class="sipdula-posts-section" id="sipdulaPosts">
+  <h2 class="title">LATEST <span>POSTS</span></h2>
+  <p class="description">NEWS, CLASS UPDATES AND MOMENTS FROM SIPDULA</p>
+  <div id="sipdulaPostsGrid" class="sipdula-posts-grid"><p class="notice-empty">Loading posts...</p></div>
+</section>
+
+<!-- ================================================= -->
 <!-- NOTICE -->
 <!-- ================================================= -->
 
@@ -1493,6 +1520,9 @@ import {
 from
 "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from
+"https://www.gstatic.com/firebasejs/12.18.0/firebase-storage.js";
+
 
 import {
     getAuth,
@@ -1542,6 +1572,7 @@ const app=initializeApp(firebaseConfig);
 const db=getFirestore(app);
 
 const auth=getAuth(app);
+const storage=getStorage(app);
 
 
 /* ================================================= */
@@ -2629,6 +2660,50 @@ onSnapshot(noticesQuery, snap=>{
   renderSipdulaNotices();
 });
 
+/* PUBLIC POSTS: Firestore metadata + Firebase Storage image */
+const postsGrid=document.getElementById("sipdulaPostsGrid");
+const postsQuery=query(collection(db,"posts"),orderBy("createdAt","desc"));
+const escapePostText=(v)=>escapeHtml(v||"").replace(/\n/g,"<br>");
+onSnapshot(postsQuery,snap=>{
+  if(!postsGrid)return;
+  if(snap.empty){postsGrid.innerHTML='<p class="notice-empty">No posts published yet.</p>';return;}
+  postsGrid.innerHTML=snap.docs.map(d=>{
+    const post=d.data();
+    const date=post.createdAt?.toDate?post.createdAt.toDate().toLocaleDateString():"Recently";
+    const image=post.imageUrl?`<img src="${escapeHtml(post.imageUrl)}" alt="${escapeHtml(post.title||'SIPDULA post')}" loading="lazy">`:'';
+    return `<article class="sipdula-post-card">${image}<div class="post-copy"><h3>${escapePostText(post.title)}</h3><p>${escapePostText(post.description)}</p><small>${escapeHtml(date)}</small></div></article>`;
+  }).join("");
+},err=>{console.error("Posts could not be loaded:",err);if(postsGrid)postsGrid.innerHTML='<p class="notice-empty">Posts could not be loaded. Check Firebase Firestore read rules.</p>';});
+
+window.openSipdulaPostEditor=()=>{document.getElementById("sipdulaPostModal").style.display="flex";document.getElementById("sipdulaPostMessage").textContent="";};
+window.closeSipdulaPostEditor=()=>{document.getElementById("sipdulaPostModal").style.display="none";};
+window.publishSipdulaPost=async()=>{
+  const title=document.getElementById("sipdulaPostTitle").value.trim();
+  const description=document.getElementById("sipdulaPostDescription").value.trim();
+  const file=document.getElementById("sipdulaPostPhoto").files[0];
+  const msg=document.getElementById("sipdulaPostMessage");
+  if(!title||!description||!file){msg.textContent="Please add a title, description and photo.";return;}
+  if(!file.type.startsWith("image/")){msg.textContent="Please choose an image file.";return;}
+  if(file.size>5*1024*1024){msg.textContent="Image must be 5 MB or smaller.";return;}
+  msg.textContent="Uploading photo and publishing post...";
+  try{
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+    const imageRef=storageRef(storage,`sipdula-posts/${Date.now()}_${safeName}`);
+    await uploadBytes(imageRef,file,{contentType:file.type});
+    const imageUrl=await getDownloadURL(imageRef);
+    await addDoc(collection(db,"posts"),{title,description,imageUrl,createdAt:serverTimestamp(),createdBy:"owner"});
+    document.getElementById("sipdulaPostTitle").value="";
+    document.getElementById("sipdulaPostDescription").value="";
+    document.getElementById("sipdulaPostPhoto").value="";
+    msg.style.color="#9ff0b3";msg.textContent="Post published! It will appear for all visitors.";
+    setTimeout(window.closeSipdulaPostEditor,1000);
+  }catch(e){
+    console.error("Post publishing failed:",e);
+    msg.style.color="#ffb4b4";
+    msg.textContent="Could not publish. Firebase Storage upload and Firestore posts write permissions must be configured for the signed-in admin.";
+  }
+};
+
 window.openNoticeEditor=()=>{
   const area=document.getElementById("noticeEditorArea");
   area.style.display="block";
@@ -3363,6 +3438,33 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
 </script>
 
 
+<div class="class-time-modal" id="addGradeClassModal" role="dialog" aria-modal="true" aria-labelledby="addGradeClassTitle">
+ <div class="class-time-card">
+  <h2 id="addGradeClassTitle">ADD NEW GRADE / CLASS</h2>
+  <p>Add a grade such as Grade 12, then add its subject, teacher and class time.</p>
+  <label for="newGradeNumber">Grade number</label><input id="newGradeNumber" type="number" min="1" max="13" value="12" placeholder="12">
+  <label for="newGradeSubject">Subject</label><select id="newGradeSubject"><option>Science</option><option>Mathematics</option><option>English</option><option>Sinhala</option><option>Tamil</option></select>
+  <label for="newGradeTeacher">Teacher name</label><input id="newGradeTeacher" type="text" placeholder="Teacher's full name">
+  <label for="newGradeTime">Class day and time</label><input id="newGradeTime" type="text" placeholder="e.g. Saturday 8:00am-10:00am">
+  <p id="addGradeClassMessage" aria-live="polite"></p>
+  <div class="class-time-actions"><button type="button" onclick="saveNewGradeClass()">SAVE CLASS</button><button type="button" onclick="closeAddGradeClass()">CANCEL</button></div>
+ </div>
+</div>
+
+<div id="sipdulaPostModal" role="dialog" aria-modal="true" aria-labelledby="sipdulaPostTitleHeading">
+ <div class="post-modal-card">
+  <h2 id="sipdulaPostTitleHeading">📰 ADD A NEW POST</h2>
+  <label for="sipdulaPostTitle">Post title</label>
+  <input id="sipdulaPostTitle" type="text" maxlength="100" placeholder="Enter post title">
+  <label for="sipdulaPostDescription">Description</label>
+  <textarea id="sipdulaPostDescription" maxlength="3000" placeholder="Write post details..."></textarea>
+  <label for="sipdulaPostPhoto">Photo (max 5 MB)</label>
+  <input id="sipdulaPostPhoto" type="file" accept="image/*">
+  <p id="sipdulaPostMessage" aria-live="polite"></p>
+  <div class="post-actions"><button type="button" onclick="publishSipdulaPost()">PUBLISH POST</button><button type="button" onclick="closeSipdulaPostEditor()">CANCEL</button></div>
+ </div>
+</div>
+
 <div id="sipdulaSettingsModal" role="dialog" aria-modal="true" aria-labelledby="sipdulaSettingsTitle">
  <div class="settings-card">
   <h2 id="sipdulaSettingsTitle">⚙ SIPDULA SETTINGS</h2>
@@ -3375,8 +3477,10 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
   <div id="sipdulaSettingsMenu" style="display:none">
    <p>Select what you want to update.</p>
    <button class="settings-action" type="button" onclick="launchSipdulaSetting('grades')">📚 UPDATE GRADE 6–11 CLASS TIMES</button>
+   <button class="settings-action" type="button" onclick="openAddGradeClass()">➕ ADD A NEW GRADE / CLASS</button>
    <button class="settings-action" type="button" onclick="launchSipdulaSetting('primary')">🎓 UPDATE PRIMARY CLASS TIMES</button>
    <button class="settings-action" type="button" onclick="launchSipdulaSetting('notice')">📢 ADD A NOTICE</button>
+   <button class="settings-action" type="button" onclick="launchSipdulaSetting('post')">📰 ADD A NEW POST</button>
    <button class="settings-action settings-close" type="button" onclick="lockSipdulaSettings()">LOCK SETTINGS</button>
   </div>
   <button class="settings-action settings-close" type="button" onclick="closeSipdulaSettings()">CLOSE</button>
@@ -3394,7 +3498,62 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
   if(which==='grades'){document.getElementById('classTimePassword').value=pass;window.closeSipdulaSettings();window.editSipdulaClassTime();document.getElementById('classTimePassword').value=pass;}
   else if(which==='primary'){document.getElementById('primaryTimePassword').value=pass;window.closeSipdulaSettings();window.editSipdulaPrimaryClassTime();document.getElementById('primaryTimePassword').value=pass;}
   else if(which==='notice'){window.closeSipdulaSettings();window.openNoticeEditor();document.getElementById('noticePassword').value=pass;document.getElementById('noticeEditMessage').textContent='Write your notice below.';}
+  else if(which==='post'){window.closeSipdulaSettings();window.openSipdulaPostEditor();}
  };
+})();
+</script>
+
+
+<script>
+/* Dynamic grade and class additions. Saved in this browser's local storage. */
+(()=>{
+ const KEY='sipdulaExtraGradeClassesV1';
+ const getSaved=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}};
+ const saveSaved=a=>localStorage.setItem(KEY,JSON.stringify(a));
+ function addGradeCard(grade){
+  const grid=document.querySelector('.grade-grid'); if(!grid)return;
+  if([...grid.querySelectorAll('.grade-card')].some(el=>Number(el.dataset.grade)===grade))return;
+  const card=document.createElement('div'); card.className='grade-card'; card.dataset.grade=grade;
+  card.innerHTML=`<div class="grade-number">${String(grade).padStart(2,'0')}</div><p>GRADE ${grade}</p>`;
+  card.addEventListener('click',()=>window.selectGrade(grade)); grid.appendChild(card);
+ }
+ function applySaved(){
+  const saved=getSaved();
+  saved.forEach(x=>{
+   if(!window.teachersRef) return;
+   const arr=window.teachersRef[x.subject]||(window.teachersRef[x.subject]=[]);
+   if(!arr.some(t=>t.grade===x.grade && t.name===x.name && t.time===x.time))arr.push({...x,classes:'Grade '+x.grade,icon:({Science:'🧪',Mathematics:'📐',English:'📖',Sinhala:'📚',Tamil:'🔤'})[x.subject]||'📘'});
+   addGradeCard(x.grade);
+  });
+  const gradeSelect=document.getElementById('classTimeGrade');
+  if(gradeSelect){[...new Set(saved.map(x=>x.grade))].forEach(g=>{if(![...gradeSelect.options].some(o=>Number(o.value)===g)){const o=document.createElement('option');o.value=g;o.textContent=g;gradeSelect.appendChild(o)}})}
+ }
+ window.openAddGradeClass=()=>{document.getElementById('addGradeClassModal').style.display='flex';document.getElementById('addGradeClassMessage').textContent='';};
+ window.closeAddGradeClass=()=>{document.getElementById('addGradeClassModal').style.display='none';};
+ window.saveNewGradeClass=()=>{
+  const grade=Number(document.getElementById('newGradeNumber').value);
+  const subject=document.getElementById('newGradeSubject').value;
+  const name=document.getElementById('newGradeTeacher').value.trim();
+  const time=document.getElementById('newGradeTime').value.trim();
+  const msg=document.getElementById('addGradeClassMessage');
+  if(!Number.isInteger(grade)||grade<1||grade>13||!name||!time){msg.textContent='Please enter a valid grade, teacher name and class time.';return;}
+  const entry={grade,subject,name,time};
+  const arr=getSaved();
+  if(arr.some(x=>x.grade===grade&&x.subject===subject&&x.name.toLowerCase()===name.toLowerCase())){msg.textContent='This grade, subject and teacher are already added.';return;}
+  arr.push(entry);saveSaved(arr);
+  const teachersObj=window.teachersRef;
+  if(teachersObj){(teachersObj[subject]||(teachersObj[subject]=[])).push({...entry,classes:'Grade '+grade,icon:({Science:'🧪',Mathematics:'📐',English:'📖',Sinhala:'📚',Tamil:'🔤'})[subject]||'📘'});}
+  addGradeCard(grade);
+  const gradeSelect=document.getElementById('classTimeGrade');
+  if(gradeSelect&&![...gradeSelect.options].some(o=>Number(o.value)===grade)){const o=document.createElement('option');o.value=grade;o.textContent=grade;gradeSelect.appendChild(o);}
+  msg.style.color='#8ff0ad';msg.textContent='Grade '+grade+' '+subject+' class added. It is saved in this browser.';
+  setTimeout(()=>window.closeAddGradeClass(),900);
+ };
+ document.addEventListener('DOMContentLoaded',()=>{
+  // Expose the existing teacher data without changing the original subject system.
+  try{window.teachersRef=teachers;}catch(e){}
+  applySaved();
+ });
 })();
 </script>
 
