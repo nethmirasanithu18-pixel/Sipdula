@@ -770,6 +770,21 @@ body{
 #classTimeEditMessage{min-height:22px;font-size:13px}
 
 </style>
+
+<style>
+.sipdula-settings-nav{margin-left:12px;padding:9px 14px;border:1px solid #65baff;border-radius:8px;background:#10294d;color:#fff;font-weight:700;cursor:pointer}
+#sipdulaSettingsModal{display:none;position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.82);align-items:center;justify-content:center;padding:18px}
+#sipdulaSettingsModal .settings-card{width:min(520px,100%);max-height:90vh;overflow:auto;padding:28px;border:1px solid #55baff;border-radius:16px;background:#07152b;box-shadow:0 0 35px #287bc855;color:#fff}
+#sipdulaSettingsModal h2{color:#75c5ff;margin-bottom:12px}
+#sipdulaSettingsModal p{color:#b8c9df;line-height:1.6;margin-bottom:16px}
+#sipdulaSettingsModal input{width:100%;padding:13px;margin:8px 0 14px;border-radius:8px;border:1px solid #52749b;background:#07101f;color:#fff}
+#sipdulaSettingsModal .settings-action{display:block;width:100%;padding:14px;margin:10px 0;border:1px solid #4c9de8;border-radius:9px;background:linear-gradient(120deg,#123d70,#38256e);color:#fff;font-weight:700;cursor:pointer}
+#sipdulaSettingsModal .settings-close{background:#263449;border-color:#65758c}
+#sipdulaSettingsModal .settings-msg{min-height:22px;color:#ffb4b4;font-size:13px}
+/* The central Settings menu replaces scattered editing buttons. */
+.primary-section .sipdula-primary-edit-trigger,.grade-section .sipdula-grade-edit-trigger,.notice-section .admin-panel{display:none!important}
+</style>
+
 </head>
 
 <body>
@@ -795,6 +810,7 @@ body{
         <a href="#notice">NOTICE</a>
         <a href="#contact">CONTACT</a>
         <a href="#future">FUTURE</a>
+        <button type="button" class="sipdula-settings-nav" onclick="openSipdulaSettings()">⚙ SETTINGS</button>
     </div>
 
 </nav>
@@ -854,7 +870,7 @@ body{
     </p>
 
     <div style="text-align:center;margin:18px auto 26px;">
-        <button type="button" onclick="editSipdulaPrimaryClassTime()" style="padding:12px 22px;border:1px solid #8ab8ff;border-radius:12px;background:linear-gradient(135deg,#173d77,#552e91);color:#fff;font-weight:700;letter-spacing:1px;cursor:pointer;box-shadow:0 0 18px #3264aa55;">⚙ EDIT PRIMARY CLASS TIMES</button>
+        <button type="button" class="sipdula-primary-edit-trigger" onclick="editSipdulaPrimaryClassTime()" style="padding:12px 22px;border:1px solid #8ab8ff;border-radius:12px;background:linear-gradient(135deg,#173d77,#552e91);color:#fff;font-weight:700;letter-spacing:1px;cursor:pointer;box-shadow:0 0 18px #3264aa55;">⚙ EDIT PRIMARY CLASS TIMES</button>
         <p style="font-size:12px;opacity:.75;margin-top:8px;">Owner password required to change a primary class time</p>
     </div>
 
@@ -959,7 +975,7 @@ body{
     </p>
 
     <div style="text-align:center;margin:18px auto 26px;">
-        <button type="button" onclick="editSipdulaClassTime()" style="padding:12px 22px;border:1px solid #8ab8ff;border-radius:12px;background:linear-gradient(135deg,#173d77,#552e91);color:#fff;font-weight:700;letter-spacing:1px;cursor:pointer;box-shadow:0 0 18px #3264aa55;">⚙ EDIT CLASS TIMES</button>
+        <button type="button" class="sipdula-grade-edit-trigger" onclick="editSipdulaClassTime()" style="padding:12px 22px;border:1px solid #8ab8ff;border-radius:12px;background:linear-gradient(135deg,#173d77,#552e91);color:#fff;font-weight:700;letter-spacing:1px;cursor:pointer;box-shadow:0 0 18px #3264aa55;">⚙ EDIT CLASS TIMES</button>
         <p style="font-size:12px;opacity:.75;margin-top:8px;">Owner password required to change a class time</p>
     </div>
 
@@ -1280,7 +1296,7 @@ body{
 
             <div id="noticeEditorArea" class="admin-area" style="display:none">
                 <div class="notice-form">
-                    <input id="noticePassword" type="password" autocomplete="off" placeholder="Enter owner password">
+                    <input id="noticePassword" type="password" autocomplete="off" placeholder="Owner access verified" style="display:none">
                     <input id="noticeTitle" type="text" placeholder="Notice title">
                     <textarea id="noticeText" placeholder="Write notice details"></textarea>
                     <p id="noticeEditMessage" aria-live="polite" style="margin:8px 0;color:#8ab8ff"></p>
@@ -2702,22 +2718,24 @@ window.logoutAdmin=()=>{
 /* ADD NOTICE */
 /* ================================================= */
 
-window.addNotice=()=>{
+window.addNotice=async()=>{
   const password=document.getElementById("noticePassword").value;
   const title=document.getElementById("noticeTitle").value.trim();
   const textValue=document.getElementById("noticeText").value.trim();
   const message=document.getElementById("noticeEditMessage");
   if(password!==SIPDULA_NOTICE_PASSWORD){ message.textContent="Incorrect password. Please try again."; return; }
   if(!title||!textValue){ message.textContent="Please enter both a notice title and details."; return; }
-  const notices=getLocalSipdulaNotices();
-  notices.push({title,text:textValue,createdAtMs:Date.now(),createdBy:"owner"});
-  try { localStorage.setItem(SIPDULA_LOCAL_NOTICES_KEY,JSON.stringify(notices)); }
-  catch(e){ message.textContent="Could not save this notice in this browser."; return; }
-  document.getElementById("noticeTitle").value="";
-  document.getElementById("noticeText").value="";
-  document.getElementById("noticePassword").value="";
-  renderSipdulaNotices();
-  message.textContent="Notice added successfully in this browser.";
+  message.textContent="Publishing notice...";
+  try {
+    await addDoc(collection(db,"notices"),{title,text:textValue,createdAt:serverTimestamp(),createdBy:"owner"});
+    document.getElementById("noticeTitle").value="";
+    document.getElementById("noticeText").value="";
+    document.getElementById("noticePassword").value=SIPDULA_NOTICE_PASSWORD;
+    message.textContent="Notice published. It will appear for all visitors.";
+  } catch(e) {
+    console.error("Notice publish failed:",e);
+    message.textContent="Could not publish to all visitors. Firebase permission/authentication must be configured; no local-only notice was created.";
+  }
 };
 
 /* ================================================= */
@@ -3295,8 +3313,7 @@ onAuthStateChanged(auth, ()=>{});
   <div class="class-time-card">
     <h2 id="classTimeEditTitle">EDIT CLASS TIMES</h2>
     <p>Enter the owner password, select a subject and grade, then enter the new time.</p>
-    <label for="classTimePassword">Owner password</label>
-    <input id="classTimePassword" type="password" autocomplete="off" placeholder="Enter password">
+    <input id="classTimePassword" type="password" autocomplete="off" style="display:none">
     <label for="classTimeSubject">Subject</label>
     <select id="classTimeSubject">
       <option value="Science">Science</option><option value="Mathematics">Mathematics</option><option value="English">English</option><option value="Sinhala">Sinhala</option><option value="Tamil">Tamil</option>
@@ -3315,8 +3332,7 @@ onAuthStateChanged(auth, ()=>{});
   <div class="class-time-card">
     <h2 id="primaryTimeEditTitle">EDIT PRIMARY CLASS TIMES</h2>
     <p>Enter the same owner password, choose a primary teacher and class, then enter the new time.</p>
-    <label for="primaryTimePassword">Owner password</label>
-    <input id="primaryTimePassword" type="password" autocomplete="off" placeholder="Enter password">
+    <input id="primaryTimePassword" type="password" autocomplete="off" style="display:none">
     <label for="primaryTimeTeacher">Primary teacher</label>
     <select id="primaryTimeTeacher" onchange="populateSipdulaPrimaryClasses()"></select>
     <label for="primaryTimeClass">Class / Grade</label>
@@ -3344,6 +3360,42 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
   });
   if(typeof window.populateSipdulaPrimaryClasses === "function") window.populateSipdulaPrimaryClasses();
 });
+</script>
+
+
+<div id="sipdulaSettingsModal" role="dialog" aria-modal="true" aria-labelledby="sipdulaSettingsTitle">
+ <div class="settings-card">
+  <h2 id="sipdulaSettingsTitle">⚙ SIPDULA SETTINGS</h2>
+  <div id="sipdulaSettingsPasswordBox">
+   <p>Enter the owner password to open all website management settings.</p>
+   <input id="sipdulaSettingsPassword" type="password" autocomplete="off" placeholder="Owner password">
+   <div id="sipdulaSettingsMessage" class="settings-msg" aria-live="polite"></div>
+   <button class="settings-action" type="button" onclick="unlockSipdulaSettings()">UNLOCK SETTINGS</button>
+  </div>
+  <div id="sipdulaSettingsMenu" style="display:none">
+   <p>Select what you want to update.</p>
+   <button class="settings-action" type="button" onclick="launchSipdulaSetting('grades')">📚 UPDATE GRADE 6–11 CLASS TIMES</button>
+   <button class="settings-action" type="button" onclick="launchSipdulaSetting('primary')">🎓 UPDATE PRIMARY CLASS TIMES</button>
+   <button class="settings-action" type="button" onclick="launchSipdulaSetting('notice')">📢 ADD A NOTICE</button>
+   <button class="settings-action settings-close" type="button" onclick="lockSipdulaSettings()">LOCK SETTINGS</button>
+  </div>
+  <button class="settings-action settings-close" type="button" onclick="closeSipdulaSettings()">CLOSE</button>
+ </div>
+</div>
+<script>
+(()=>{
+ const OWNER='sanithu20111125'; let unlocked=false;
+ const modal=()=>document.getElementById('sipdulaSettingsModal');
+ window.openSipdulaSettings=()=>{unlocked=false;document.getElementById('sipdulaSettingsPasswordBox').style.display='block';document.getElementById('sipdulaSettingsMenu').style.display='none';document.getElementById('sipdulaSettingsPassword').value='';document.getElementById('sipdulaSettingsMessage').textContent='';modal().style.display='flex';};
+ window.closeSipdulaSettings=()=>{unlocked=false;modal().style.display='none';};
+ window.lockSipdulaSettings=()=>{unlocked=false;document.getElementById('sipdulaSettingsPasswordBox').style.display='block';document.getElementById('sipdulaSettingsMenu').style.display='none';document.getElementById('sipdulaSettingsPassword').value='';};
+ window.unlockSipdulaSettings=()=>{if(document.getElementById('sipdulaSettingsPassword').value!==OWNER){document.getElementById('sipdulaSettingsMessage').textContent='Incorrect password.';return;}unlocked=true;document.getElementById('sipdulaSettingsPasswordBox').style.display='none';document.getElementById('sipdulaSettingsMenu').style.display='block';};
+ window.launchSipdulaSetting=(which)=>{if(!unlocked)return;const pass=OWNER;
+  if(which==='grades'){document.getElementById('classTimePassword').value=pass;window.closeSipdulaSettings();window.editSipdulaClassTime();document.getElementById('classTimePassword').value=pass;}
+  else if(which==='primary'){document.getElementById('primaryTimePassword').value=pass;window.closeSipdulaSettings();window.editSipdulaPrimaryClassTime();document.getElementById('primaryTimePassword').value=pass;}
+  else if(which==='notice'){window.closeSipdulaSettings();window.openNoticeEditor();document.getElementById('noticePassword').value=pass;document.getElementById('noticeEditMessage').textContent='Write your notice below.';}
+ };
+})();
 </script>
 
 </body>
