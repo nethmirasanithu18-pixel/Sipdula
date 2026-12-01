@@ -2435,7 +2435,7 @@ window.selectGrade=grade=>{
     document.getElementById(
         "selectedGrade"
     ).innerText=
-        "GRADE "+grade;
+        String(grade).toUpperCase();
 
 
     document.getElementById(
@@ -2484,7 +2484,7 @@ window.showTeachers=(subject,icon)=>{
         teachers[subject] || []
     )
     .filter(
-        t=>t.grade===currentGrade
+        t=>String(t.grade)===String(currentGrade)
     )
     .forEach(t=>{
 
@@ -3442,8 +3442,8 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
  <div class="class-time-card">
   <h2 id="addGradeClassTitle">ADD NEW GRADE / CLASS</h2>
   <p>Add a grade such as Grade 12, then add its subject, teacher and class time.</p>
-  <label for="newGradeNumber">Grade number</label><input id="newGradeNumber" type="number" min="1" max="13" value="12" placeholder="12">
-  <label for="newGradeSubject">Subject</label><select id="newGradeSubject"><option>Science</option><option>Mathematics</option><option>English</option><option>Sinhala</option><option>Tamil</option></select>
+  <label for="newGradeNumber">Grade / Class name (type any name)</label><input id="newGradeNumber" type="text" value="Grade 12" placeholder="e.g. Grade 12, A/L 2027, Special Class">
+  <label for="newGradeSubject">Subject</label><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="newGradeSubject" style="flex:1;min-width:160px"><option>Science</option><option>Mathematics</option><option>English</option><option>Sinhala</option><option>Tamil</option></select><input id="newSubjectName" type="text" placeholder="Type a new subject" style="flex:1;min-width:160px"><button type="button" onclick="addSipdulaSubject()">ADD SUBJECT</button></div>
   <label for="newGradeTeacher">Teacher name</label><input id="newGradeTeacher" type="text" placeholder="Teacher's full name">
   <label for="newGradeTime">Class day and time</label><input id="newGradeTime" type="text" placeholder="e.g. Saturday 8:00am-10:00am">
   <p id="addGradeClassMessage" aria-live="polite"></p>
@@ -3505,55 +3505,76 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
 
 
 <script>
-/* Dynamic grade and class additions. Saved in this browser's local storage. */
+/* Dynamic grades/classes and custom subjects. Stored in this browser's local storage. */
 (()=>{
- const KEY='sipdulaExtraGradeClassesV1';
+ const KEY='sipdulaExtraGradeClassesV1', SUBJECT_KEY='sipdulaCustomSubjectsV1';
  const getSaved=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}};
  const saveSaved=a=>localStorage.setItem(KEY,JSON.stringify(a));
- function addGradeCard(grade){
+ const getSubjects=()=>{try{return JSON.parse(localStorage.getItem(SUBJECT_KEY)||'[]')}catch(e){return []}};
+ const iconFor=s=>({Science:'🧪',Mathematics:'📐',English:'📖',Sinhala:'📚',Tamil:'🔤'})[s]||'📘';
+ function refreshSubjectOptions(){
+  const sel=document.getElementById('newGradeSubject'); if(!sel)return;
+  const all=[...new Set(['Science','Mathematics','English','Sinhala','Tamil',...getSubjects()])];
+  const old=sel.value; sel.innerHTML=''; all.forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent=x;sel.appendChild(o)});
+  if(all.includes(old))sel.value=old;
+ }
+ function addSubjectCard(subject){
+  const grid=document.querySelector('#subjectArea .subject-grid'); if(!grid)return;
+  if([...grid.querySelectorAll('.subject-card h3')].some(h=>h.textContent.trim().toLowerCase()===subject.toLowerCase()))return;
+  const card=document.createElement('div');card.className='subject-card';
+  const icon=iconFor(subject);card.innerHTML=`<div class="subject-icon">${icon}</div><h3></h3>`;card.querySelector('h3').textContent=subject;
+  card.addEventListener('click',()=>window.showTeachers(subject,icon));grid.appendChild(card);
+ }
+ function addGradeCard(gradeKey,label){
   const grid=document.querySelector('.grade-grid'); if(!grid)return;
-  if([...grid.querySelectorAll('.grade-card')].some(el=>Number(el.dataset.grade)===grade))return;
-  const card=document.createElement('div'); card.className='grade-card'; card.dataset.grade=grade;
-  card.innerHTML=`<div class="grade-number">${String(grade).padStart(2,'0')}</div><p>GRADE ${grade}</p>`;
-  card.addEventListener('click',()=>window.selectGrade(grade)); grid.appendChild(card);
+  if([...grid.querySelectorAll('.grade-card')].some(el=>String(el.dataset.grade)===String(gradeKey)))return;
+  const card=document.createElement('div');card.className='grade-card';card.dataset.grade=gradeKey;
+  card.innerHTML=`<div class="grade-number">${String(label).replace(/[<>]/g,'')}</div><p></p>`;card.querySelector('p').textContent=String(label).toUpperCase();
+  card.addEventListener('click',()=>window.selectGrade(gradeKey));grid.appendChild(card);
  }
  function applySaved(){
   const saved=getSaved();
+  getSubjects().forEach(addSubjectCard);
   saved.forEach(x=>{
-   if(!window.teachersRef) return;
+   if(!window.teachersRef)return;
    const arr=window.teachersRef[x.subject]||(window.teachersRef[x.subject]=[]);
-   if(!arr.some(t=>t.grade===x.grade && t.name===x.name && t.time===x.time))arr.push({...x,classes:'Grade '+x.grade,icon:({Science:'🧪',Mathematics:'📐',English:'📖',Sinhala:'📚',Tamil:'🔤'})[x.subject]||'📘'});
-   addGradeCard(x.grade);
+   if(!arr.some(t=>String(t.grade)===String(x.gradeKey||x.grade)&&t.name===x.name&&t.time===x.time))arr.push({grade:x.gradeKey||x.grade, name:x.name,time:x.time,classes:x.gradeLabel||String(x.grade),icon:iconFor(x.subject)});
+   addSubjectCard(x.subject);addGradeCard(x.gradeKey||x.grade,x.gradeLabel||String(x.grade));
   });
   const gradeSelect=document.getElementById('classTimeGrade');
-  if(gradeSelect){[...new Set(saved.map(x=>x.grade))].forEach(g=>{if(![...gradeSelect.options].some(o=>Number(o.value)===g)){const o=document.createElement('option');o.value=g;o.textContent=g;gradeSelect.appendChild(o)}})}
+  if(gradeSelect)saved.forEach(x=>{const key=x.gradeKey||x.grade;if(![...gradeSelect.options].some(o=>String(o.value)===String(key))){const o=document.createElement('option');o.value=key;o.textContent=x.gradeLabel||String(key);gradeSelect.appendChild(o)}});
  }
- window.openAddGradeClass=()=>{document.getElementById('addGradeClassModal').style.display='flex';document.getElementById('addGradeClassMessage').textContent='';};
+ window.addSipdulaSubject=()=>{
+  const input=document.getElementById('newSubjectName'),name=input.value.trim();
+  if(!name){alert('Type a subject name first.');return;}
+  const all=['Science','Mathematics','English','Sinhala','Tamil',...getSubjects()];
+  if(all.some(x=>x.toLowerCase()===name.toLowerCase())){alert('This subject already exists.');return;}
+  const arr=getSubjects();arr.push(name);localStorage.setItem(SUBJECT_KEY,JSON.stringify(arr));
+  refreshSubjectOptions();document.getElementById('newGradeSubject').value=name;addSubjectCard(name);input.value='';
+ };
+ window.openAddGradeClass=()=>{refreshSubjectOptions();document.getElementById('addGradeClassModal').style.display='flex';document.getElementById('addGradeClassMessage').textContent='';};
  window.closeAddGradeClass=()=>{document.getElementById('addGradeClassModal').style.display='none';};
  window.saveNewGradeClass=()=>{
-  const grade=Number(document.getElementById('newGradeNumber').value);
+  const gradeLabel=document.getElementById('newGradeNumber').value.trim();
+  const gradeKey=gradeLabel;
   const subject=document.getElementById('newGradeSubject').value;
   const name=document.getElementById('newGradeTeacher').value.trim();
   const time=document.getElementById('newGradeTime').value.trim();
   const msg=document.getElementById('addGradeClassMessage');
-  if(!Number.isInteger(grade)||grade<1||grade>13||!name||!time){msg.textContent='Please enter a valid grade, teacher name and class time.';return;}
-  const entry={grade,subject,name,time};
+  if(!gradeLabel||!subject||!name||!time){msg.textContent='Please enter a grade/class name, subject, teacher and class time.';return;}
+  const entry={grade:gradeKey,gradeKey,gradeLabel,subject,name,time};
   const arr=getSaved();
-  if(arr.some(x=>x.grade===grade&&x.subject===subject&&x.name.toLowerCase()===name.toLowerCase())){msg.textContent='This grade, subject and teacher are already added.';return;}
+  if(arr.some(x=>String(x.gradeKey||x.grade)===gradeKey&&x.subject===subject&&x.name.toLowerCase()===name.toLowerCase())){msg.textContent='This grade, subject and teacher are already added.';return;}
   arr.push(entry);saveSaved(arr);
   const teachersObj=window.teachersRef;
-  if(teachersObj){(teachersObj[subject]||(teachersObj[subject]=[])).push({...entry,classes:'Grade '+grade,icon:({Science:'🧪',Mathematics:'📐',English:'📖',Sinhala:'📚',Tamil:'🔤'})[subject]||'📘'});}
-  addGradeCard(grade);
+  if(teachersObj){(teachersObj[subject]||(teachersObj[subject]=[])).push({grade:gradeKey,name,time,classes:gradeLabel,icon:iconFor(subject)});}
+  addSubjectCard(subject);addGradeCard(gradeKey,gradeLabel);
   const gradeSelect=document.getElementById('classTimeGrade');
-  if(gradeSelect&&![...gradeSelect.options].some(o=>Number(o.value)===grade)){const o=document.createElement('option');o.value=grade;o.textContent=grade;gradeSelect.appendChild(o);}
-  msg.style.color='#8ff0ad';msg.textContent='Grade '+grade+' '+subject+' class added. It is saved in this browser.';
-  setTimeout(()=>window.closeAddGradeClass(),900);
+  if(gradeSelect&&![...gradeSelect.options].some(o=>String(o.value)===gradeKey)){const o=document.createElement('option');o.value=gradeKey;o.textContent=gradeLabel;gradeSelect.appendChild(o);}
+  msg.style.color='#8ff0ad';msg.textContent=gradeLabel+' / '+subject+' class added. It is saved in this browser only.';
+  setTimeout(()=>window.closeAddGradeClass(),1200);
  };
- document.addEventListener('DOMContentLoaded',()=>{
-  // Expose the existing teacher data without changing the original subject system.
-  try{window.teachersRef=teachers;}catch(e){}
-  applySaved();
- });
+ document.addEventListener('DOMContentLoaded',()=>{try{window.teachersRef=teachers;}catch(e){} applySaved();});
 })();
 </script>
 
