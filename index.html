@@ -2887,8 +2887,16 @@ window.resetAdminPassword=async()=>{
             msg.innerText="Please enter a valid email address.";
         }else if(e.code==="auth/too-many-requests"){
             msg.innerText="Too many attempts. Please try again later.";
+        }else if(e.code==="auth/operation-not-allowed"){
+            msg.innerText="Password reset is disabled. Check Firebase Authentication email/password settings. (auth/operation-not-allowed)";
+        }else if(e.code==="auth/unauthorized-domain"){
+            msg.innerText="This website domain is not authorized in Firebase Authentication. (auth/unauthorized-domain)";
+        }else if(e.code==="auth/invalid-sender" || e.code==="auth/invalid-message-payload"){
+            msg.innerText="Firebase password-reset email template/sender settings need attention. ("+e.code+")";
+        }else if(e.code==="auth/network-request-failed"){
+            msg.innerText="Network error. Check your internet connection and try again. (auth/network-request-failed)";
         }else{
-            msg.innerText="Could not send reset email. Check Firebase Authentication email settings and try again.";
+            msg.innerText="Reset email error: "+(e.code||e.message||"unknown error");
         }
     }
 
