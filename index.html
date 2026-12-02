@@ -1477,6 +1477,16 @@ body{
         </button>
 
         <button
+            class="admin-btn"
+            type="button"
+            onclick="resetAdminPassword()"
+            style="margin-left:8px">
+
+            FORGOT PASSWORD?
+
+        </button>
+
+        <button
             class="close"
             onclick="closeLogin()">
 
@@ -1484,7 +1494,7 @@ body{
 
         </button>
 
-        <p id="loginMessage"></p>
+        <p id="loginMessage" aria-live="polite"></p>
 
     </div>
 
@@ -1525,6 +1535,7 @@ from
 import {
     getAuth,
     signInWithEmailAndPassword,
+    sendPasswordResetEmail,
     onAuthStateChanged,
     signOut
 }
@@ -2852,6 +2863,36 @@ window.loginAdmin=async()=>{
 
 };
 
+
+window.resetAdminPassword=async()=>{
+
+    const email=document.getElementById("loginEmail").value.trim();
+    const msg=document.getElementById("loginMessage");
+
+    if(!email){
+        msg.style.color="#ff6b6b";
+        msg.innerText="Please enter your email address first.";
+        document.getElementById("loginEmail").focus();
+        return;
+    }
+
+    try{
+        await sendPasswordResetEmail(auth,email);
+        msg.style.color="#79e6a2";
+        msg.innerText="Password reset email sent. Check your inbox and spam folder.";
+    }catch(e){
+        console.error("Password reset error:",e);
+        msg.style.color="#ff6b6b";
+        if(e.code==="auth/invalid-email"){
+            msg.innerText="Please enter a valid email address.";
+        }else if(e.code==="auth/too-many-requests"){
+            msg.innerText="Too many attempts. Please try again later.";
+        }else{
+            msg.innerText="Could not send reset email. Check Firebase Authentication email settings and try again.";
+        }
+    }
+
+};
 
 window.logoutAdmin=()=>{
 
