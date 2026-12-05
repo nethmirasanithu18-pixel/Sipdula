@@ -1550,7 +1550,7 @@ from
 const firebaseConfig={
 
     apiKey:
-    "AIzaSyAlcEM531snvZmFxCRQhCPeX0L5xSkT4IU",
+    "AIzaSyAlCEM531snvZmFxCRQhCPeX0L5xSkT4IU",
 
     authDomain:
     "sipdula-f449a.firebaseapp.com",
@@ -2859,8 +2859,24 @@ window.loginAdmin=async()=>{
 
     catch(e){
 
-        msg.innerText=
-            "Login failed. Check your email and password.";
+        console.error("Firebase login error:", e);
+        msg.style.color="#ff6b6b";
+
+        if(e.code === "auth/invalid-credential" || e.code === "auth/wrong-password" || e.code === "auth/user-not-found"){
+            msg.innerText = "Firebase: Email or password is incorrect. (" + e.code + ")";
+        }else if(e.code === "auth/invalid-email"){
+            msg.innerText = "Firebase: Invalid email address. (auth/invalid-email)";
+        }else if(e.code === "auth/too-many-requests"){
+            msg.innerText = "Firebase: Too many attempts. Try again later. (auth/too-many-requests)";
+        }else if(e.code === "auth/network-request-failed"){
+            msg.innerText = "Firebase: Network connection failed. (auth/network-request-failed)";
+        }else if(e.code === "auth/operation-not-allowed"){
+            msg.innerText = "Firebase: Email/password sign-in is disabled. (auth/operation-not-allowed)";
+        }else if(e.code === "auth/unauthorized-domain"){
+            msg.innerText = "Firebase: Website domain is not authorized. (auth/unauthorized-domain)";
+        }else{
+            msg.innerText = "Firebase login error: " + (e.code || e.message || "unknown error");
+        }
 
     }
 
