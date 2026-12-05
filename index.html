@@ -1550,7 +1550,7 @@ from
 const firebaseConfig={
 
     apiKey:
-    "AIzaSyAlcEM531snvZmFxCRQhCPeX0L5xSkT4IU",
+    "AIzaSyAlCEM531snvZmFxCRQhCPeX0L5xSkT4IU",
 
     authDomain:
     "sipdula-f449a.firebaseapp.com",
@@ -2664,6 +2664,7 @@ const noticeList=document.getElementById("noticeList");
 
 const SIPDULA_LOCAL_NOTICES_KEY="sipdulaPasswordNoticesV1";
 let sipdulaCloudNotices=[];
+window.sipdulaManageData={posts:[],notices:[],classes:[]};
 
 function getLocalSipdulaNotices(){
   try { return JSON.parse(localStorage.getItem(SIPDULA_LOCAL_NOTICES_KEY)||"[]"); }
@@ -2683,7 +2684,7 @@ function renderSipdulaNotices(){
 const noticesQuery=query(collection(db,"notices"),orderBy("createdAt","desc"));
 onSnapshot(noticesQuery, snap=>{
   sipdulaCloudNotices=[];
-  snap.forEach(d=>{ const n=d.data(); sipdulaCloudNotices.push({...n,createdAtMs:n.createdAt?.toDate ? n.createdAt.toDate().getTime() : 0}); });
+  snap.forEach(d=>{ const n=d.data(); sipdulaCloudNotices.push({...n,id:d.id,createdAtMs:n.createdAt?.toDate ? n.createdAt.toDate().getTime() : 0}); });
   renderSipdulaNotices();
 }, err=>{
   console.error("Cloud notices could not be loaded:",err);
@@ -2708,7 +2709,8 @@ onSnapshot(collection(db,"classTimes"),snap=>{
 
 // Load custom grades and subjects created by an administrator on every device.
 onSnapshot(collection(db,"grades"),snap=>{
-  const entries=snap.docs.map(d=>{const v=d.data();return {grade:v.grade,gradeKey:v.gradeKey||v.grade,gradeLabel:v.gradeLabel||String(v.grade),subject:v.subject,name:v.name,time:v.time};}).filter(x=>x.subject&&x.name);
+  const entries=snap.docs.map(d=>{const v=d.data();return {id:d.id,grade:v.grade,gradeKey:v.gradeKey||v.grade,gradeLabel:v.gradeLabel||String(v.grade),subject:v.subject,name:v.name,time:v.time};}).filter(x=>x.subject&&x.name);
+  window.sipdulaManageData.classes=entries;window.renderSipdulaManageLists?.();
   try{localStorage.setItem("sipdulaExtraGradeClassesV1",JSON.stringify(entries));}catch(e){}
   window.dispatchEvent(new Event("sipdulaCloudDataReady"));
 },err=>console.warn("Custom grades could not be synchronized:",err));
@@ -2724,6 +2726,7 @@ const postsQuery=query(collection(db,"posts"),orderBy("createdAt","desc"));
 const escapePostText=(v)=>escapeHtml(v||"").replace(/\n/g,"<br>");
 onSnapshot(postsQuery,snap=>{
   if(!postsGrid)return;
+  window.sipdulaManageData.posts=snap.docs.map(d=>({id:d.id,...d.data()}));window.renderSipdulaManageLists?.();
   if(snap.empty){postsGrid.innerHTML='<p class="notice-empty">No posts published yet.</p>';return;}
   postsGrid.innerHTML=snap.docs.map(d=>{
     const post=d.data();
@@ -3598,6 +3601,7 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
   <div id="sipdulaSettingsMenu" style="display:none">
    <p>Select what you want to update.</p>
    <button class="settings-action" type="button" onclick="launchSipdulaSetting('grades')">📚 UPDATE GRADE 6–11 CLASS TIMES</button>
+   <button class="settings-action" type="button" onclick="window.closeSipdulaSettings();window.openSipdulaManageContent()">🗑️ DELETE POSTS / NOTICES / CLASSES</button>
    <button class="settings-action" type="button" onclick="openAddGradeClass()">➕ ADD A NEW GRADE / CLASS</button>
    <button class="settings-action" type="button" onclick="launchSipdulaSetting('primary')">🎓 UPDATE PRIMARY CLASS TIMES</button>
    <button class="settings-action" type="button" onclick="launchSipdulaSetting('notice')">📢 ADD A NOTICE</button>
@@ -3708,5 +3712,45 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
 })();
 </script>
 
+
+<!-- ADMIN CONTENT DELETE MANAGER -->
+<div id="sipdulaManageModal" class="class-time-modal" style="display:none;z-index:10050;overflow:auto;">
+ <div class="class-time-box" style="max-width:760px;max-height:88vh;overflow:auto;">
+  <h2>MANAGE WEBSITE CONTENT</h2>
+  <p>Delete published posts, notices and added classes. Deletion affects all visitors.</p>
+  <h3>POSTS</h3><div id="managePostsList"></div>
+  <h3>NOTICES</h3><div id="manageNoticesList"></div>
+  <h3>ADDED CLASSES</h3><div id="manageClassesList"></div>
+  <div class="class-time-actions"><button type="button" onclick="document.getElementById('sipdulaManageModal').style.display='none'">CLOSE</button></div>
+ </div>
+</div>
+<script>
+(()=>{
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const row=(label,kind,id)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px;margin:6px 0;background:#102443;border:1px solid #31527c;border-radius:9px;color:#fff"><span>${esc(label)}</span><button type="button" style="background:#a52838;color:white;border:0;border-radius:7px;padding:7px 12px;cursor:pointer" onclick="window.sipdulaDeleteItem('${kind}','${esc(id)}')">DELETE</button></div>`;
+ window.renderSipdulaManageLists=()=>{
+  const d=window.sipdulaManageData||{};
+  const put=(id,html,empty)=>{const el=document.getElementById(id);if(el)el.innerHTML=html||`<p style="color:#aaa">${empty}</p>`};
+  put('managePostsList',(d.posts||[]).map(x=>row(x.title||'Untitled post','posts',x.id)).join(''),'No posts.');
+  put('manageNoticesList',(d.notices||[]).map(x=>row(x.title||'Untitled notice','notices',x.id)).join(''),'No notices.');
+  put('manageClassesList',(d.classes||[]).map(x=>row(`${x.gradeLabel||x.grade} · ${x.subject} · ${x.name}`,'grades',x.id)).join(''),'No added classes.');
+ };
+ window.openSipdulaManageContent=async()=>{if(!(await window.sipdulaCanManage())){window.openLogin();return;}window.renderSipdulaManageLists();document.getElementById('sipdulaManageModal').style.display='flex';};
+ window.sipdulaDeleteItem=async(kind,id)=>{
+  if(!['posts','notices','grades'].includes(kind)||!(await window.sipdulaCanManage())){alert('Admin permission required.');return;}
+  const label=kind==='posts'?'post':kind==='notices'?'notice':'class';
+  if(!confirm(`Delete this ${label}? This cannot be undone.`))return;
+  try{
+   await deleteDoc(doc(db,kind,id));
+   if(kind==='grades'){
+    const item=(window.sipdulaManageData.classes||[]).find(x=>x.id===id);
+    if(item){const key='sipdulaExtraGradeClassesV1';const arr=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify(arr.filter(x=>!(String(x.gradeKey||x.grade)===String(item.gradeKey||item.grade)&&x.subject===item.subject&&x.name===item.name))));}
+   }
+   await sipdulaLogEdit('Deleted '+label,{id});
+   alert(`${label[0].toUpperCase()+label.slice(1)} deleted.`);
+  }catch(e){console.error(e);alert('Delete failed. Check Firestore rules and admin permission.');}
+ };
+})();
+</script>
 </body>
 </html>
