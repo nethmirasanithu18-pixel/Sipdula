@@ -30,14 +30,8 @@ body{
 /* ===== LIVE BACKGROUND ===== */
 
 body::before{
-    content:"";
-    position:fixed;
-    inset:0;
-    z-index:-2;
-    background:
-    radial-gradient(circle at 50% 10%,#123d68 0%,transparent 35%),
-    radial-gradient(circle at 20% 80%,#071d35 0%,transparent 30%),
-    #020308
+    content:"";position:fixed;inset:0;z-index:-2;
+    background:radial-gradient(ellipse at 18% 22%,rgba(30,160,166,.12),transparent 42%),radial-gradient(ellipse at 82% 18%,rgba(85,102,202,.13),transparent 40%),#020711
 }
 
 #particles{
@@ -47,15 +41,7 @@ body::before{
     pointer-events:none
 }
 
-.particle{
-    position:absolute;
-    width:3px;
-    height:3px;
-    background:#55baff;
-    border-radius:50%;
-    box-shadow:0 0 12px #55baff;
-    animation:float linear infinite
-}
+.particle{position:absolute;width:2px;height:2px;background:#9bf7dc;border-radius:50%;box-shadow:0 0 10px #64e6d0;opacity:.62;animation:float linear infinite}
 
 @keyframes float{
     from{transform:translateY(105vh);opacity:0}
@@ -720,14 +706,12 @@ footer p{
     inset:0;
     width:100%;
     height:100%;
-    z-index:-10;
+    z-index:-1;
     background:#01020a;
     pointer-events:none
 }
 
-body{
-    background:transparent!important
-}
+body{isolation:isolate;background:transparent!important}
 
 /* ===== MOBILE ===== */
 
@@ -895,6 +879,8 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
   .sipdula-settings-nav { margin-left: 4px; padding: 9px 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .particle{animation:none!important;opacity:.25}
+
   button, .grade-card, .subject-card, .teacher-button, .sanjuni-class-button {
     transition: none !important;
     scroll-behavior: auto !important;
@@ -1688,7 +1674,7 @@ const ADMIN_EMAIL="nethmirasanithu18@gmail.com";
 const particles=
 document.getElementById("particles");
 
-for(let i=0;i<100;i++){
+for(let i=0;i<44;i++){
 
     const p=
     document.createElement("div");
@@ -3423,408 +3409,93 @@ window.saveNewGradeClass = async () => {
 
 
 <!-- ================================================= -->
-<!-- GALAXY ANIMATION -->
+<!-- AURORA LIVE WALLPAPER -->
 <!-- ================================================= -->
-
 <script>
-
 (()=>{
+  const canvas=document.getElementById("galaxyCanvas");
+  const ctx=canvas.getContext("2d");
+  const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let width=0,height=0,dpr=1,time=0,stars=[],frameId=0;
+  const random=(min,max)=>Math.random()*(max-min)+min;
 
-    const c=
-        document.getElementById(
-            "galaxyCanvas"
-        );
+  function resize(){
+    dpr=Math.min(window.devicePixelRatio||1,2);
+    width=window.innerWidth;height=window.innerHeight;
+    canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+    canvas.style.width=width+"px";canvas.style.height=height+"px";
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    stars=Array.from({length:Math.min(150,Math.floor(width*height/8500))},()=>({
+      x:random(0,width),y:random(0,height*.72),r:random(.45,1.45),phase:random(0,Math.PI*2),speed:random(.001,.004)
+    }));
+    if(reduceMotion) draw();
+  }
 
-
-    const x=
-        c.getContext("2d");
-
-
-    let w,h,dpr;
-
-    let stars=[];
-
-    let dust=[];
-
-    let t=0;
-
-
-    const rnd=(a,b)=>
-        Math.random()*(b-a)+a;
-
-
-    function resize(){
-
-        dpr=
-            Math.min(
-                devicePixelRatio||1,
-                2
-            );
-
-
-        w=innerWidth;
-
-        h=innerHeight;
-
-
-        c.width=
-            w*dpr;
-
-        c.height=
-            h*dpr;
-
-
-        c.style.width=
-            w+"px";
-
-        c.style.height=
-            h+"px";
-
-
-        x.setTransform(
-            dpr,
-            0,
-            0,
-            dpr,
-            0,
-            0
-        );
-
-
-        stars=
-            Array.from(
-                {
-                    length:
-                    Math.min(
-                        240,
-                        Math.floor(
-                            w*h/6500
-                        )
-                    )
-                },
-
-                ()=>({
-
-                    x:rnd(0,w),
-
-                    y:rnd(0,h),
-
-                    r:rnd(.45,1.7),
-
-                    p:rnd(
-                        0,
-                        Math.PI*2
-                    ),
-
-                    s:rnd(.15,.55)
-
-                })
-
-            );
-
-
-        dust=
-            Array.from(
-                {
-                    length:
-                    Math.min(
-                        100,
-                        Math.floor(
-                            w*h/15000
-                        )
-                    )
-                },
-
-                ()=>({
-
-                    a:rnd(
-                        0,
-                        Math.PI*2
-                    ),
-
-                    rad:rnd(
-                        60,
-                        Math.max(w,h)*.55
-                    ),
-
-                    size:rnd(1,3),
-
-                    speed:rnd(
-                        .00012,
-                        .00032
-                    )
-
-                })
-
-            );
-
+  function drawAurora(phase,color,alpha,fall,speed){
+    const topY=height*(.13+phase*.012);
+    const gradient=ctx.createLinearGradient(0,topY-height*.08,0,topY+fall);
+    gradient.addColorStop(0,"rgba("+color+",0)");
+    gradient.addColorStop(.22,"rgba("+color+","+(alpha*.35)+")");
+    gradient.addColorStop(.48,"rgba("+color+","+alpha+")");
+    gradient.addColorStop(.78,"rgba("+color+","+(alpha*.24)+")");
+    gradient.addColorStop(1,"rgba("+color+",0)");
+    ctx.beginPath();
+    for(let px=0;px<=width+12;px+=12){
+      const u=px/Math.max(width,1);
+      const edge=topY+Math.sin(u*7.2+time*speed+phase)*height*.075+Math.sin(u*15.5-time*speed*.68+phase*1.6)*height*.025;
+      if(px===0)ctx.moveTo(px,edge);else ctx.lineTo(px,edge);
     }
-
-
-    function draw(){
-
-        t++;
-
-
-        x.clearRect(
-            0,
-            0,
-            w,
-            h
-        );
-
-
-        /* SPACE BACKGROUND */
-
-        const bg=
-            x.createLinearGradient(
-                0,
-                0,
-                w,
-                h
-            );
-
-
-        bg.addColorStop(
-            0,
-            "#01030b"
-        );
-
-
-        bg.addColorStop(
-            .45,
-            "#030819"
-        );
-
-
-        bg.addColorStop(
-            1,
-            "#01020a"
-        );
-
-
-        x.fillStyle=bg;
-
-
-        x.fillRect(
-            0,
-            0,
-            w,
-            h
-        );
-
-
-        /* GALAXY CLOUDS */
-
-        const cx=w*.52;
-
-        const cy=h*.48;
-
-
-        for(let i=0;i<5;i++){
-
-            const gx=
-                cx+
-                Math.sin(
-                    t*.00035+i
-                )*
-                w*.16;
-
-
-            const gy=
-                cy+
-                Math.cos(
-                    t*.00028+
-                    i*1.7
-                )*
-                h*.13;
-
-
-            const r=
-                Math.max(w,h)*
-                (.18+i*.055);
-
-
-            const g=
-                x.createRadialGradient(
-                    gx,
-                    gy,
-                    0,
-                    gx,
-                    gy,
-                    r
-                );
-
-
-            g.addColorStop(
-                0,
-                `rgba(
-                    ${20+i*8},
-                    ${95+i*12},
-                    ${190+i*10},
-                    .055
-                )`
-            );
-
-
-            g.addColorStop(
-                .45,
-                "rgba(50,40,180,.035)"
-            );
-
-
-            g.addColorStop(
-                1,
-                "rgba(0,0,0,0)"
-            );
-
-
-            x.fillStyle=g;
-
-
-            x.beginPath();
-
-            x.arc(
-                gx,
-                gy,
-                r,
-                0,
-                Math.PI*2
-            );
-
-            x.fill();
-
-        }
-
-
-        /* STARS */
-
-        for(const s of stars){
-
-            const tw=
-                .35+
-                .65*
-                (
-                    .5+
-                    .5*
-                    Math.sin(
-                        t*s.s*.08+s.p
-                    )
-                );
-
-
-            x.globalAlpha=tw;
-
-            x.fillStyle=
-                "#dff7ff";
-
-
-            x.beginPath();
-
-            x.arc(
-                s.x,
-                s.y,
-                s.r,
-                0,
-                Math.PI*2
-            );
-
-            x.fill();
-
-        }
-
-
-        x.globalAlpha=1;
-
-
-        /* GALAXY DUST */
-
-        x.save();
-
-        x.translate(
-            cx,
-            cy
-        );
-
-
-        x.rotate(
-            t*.00008
-        );
-
-
-        for(const p of dust){
-
-            const a=
-                p.a+
-                t*p.speed;
-
-
-            const rr=p.rad;
-
-
-            const px=
-                Math.cos(a)*rr;
-
-
-            const py=
-                Math.sin(a)*rr*.42;
-
-
-            x.globalAlpha=
-                .18*
-                (
-                    1-
-                    rr/
-                    (
-                        Math.max(w,h)*.65
-                    )
-                );
-
-
-            x.fillStyle=
-                "#62d9ff";
-
-
-            x.beginPath();
-
-
-            x.arc(
-                px,
-                py,
-                p.size,
-                0,
-                Math.PI*2
-            );
-
-
-            x.fill();
-
-        }
-
-
-        x.restore();
-
-
-        x.globalAlpha=1;
-
-
-        requestAnimationFrame(draw);
-
+    for(let px=width;px>=0;px-=12){
+      const u=px/Math.max(width,1);
+      const edge=topY+Math.sin(u*7.2+time*speed+phase)*height*.075+Math.sin(u*15.5-time*speed*.68+phase*1.6)*height*.025;
+      const drop=fall*(.58+.42*(.5+.5*Math.sin(u*5+time*speed*.45+phase)));
+      ctx.lineTo(px,edge+drop);
     }
+    ctx.closePath();ctx.fillStyle=gradient;ctx.fill();
+  }
 
+  function draw(){
+    const sky=ctx.createLinearGradient(0,0,0,height);
+    sky.addColorStop(0,"#061522");sky.addColorStop(.44,"#0a1b2a");sky.addColorStop(.78,"#071321");sky.addColorStop(1,"#030811");
+    ctx.fillStyle=sky;ctx.fillRect(0,0,width,height);
+    const glow=ctx.createRadialGradient(width*.5,height*.28,0,width*.5,height*.28,Math.max(width,height)*.72);
+    glow.addColorStop(0,"rgba(33,132,151,.22)");glow.addColorStop(.5,"rgba(25,78,117,.12)");glow.addColorStop(1,"rgba(2,8,17,0)");
+    ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
+    ctx.save();ctx.globalCompositeOperation="screen";
+    drawAurora(0,"46,255,190",.19,height*.36,.006);
+    drawAurora(1,"63,214,255",.16,height*.31,-.0045);
+    drawAurora(2,"150,133,255",.10,height*.26,.0032);
+    ctx.restore();
+    for(const star of stars){
+      const twinkle=.35+.65*(.5+.5*Math.sin(time*star.speed+star.phase));
+      ctx.globalAlpha=twinkle;ctx.fillStyle="#d8fff7";ctx.beginPath();ctx.arc(star.x,star.y,star.r,0,Math.PI*2);ctx.fill();
+    }
+    ctx.globalAlpha=1;
+    const horizon=height*.82,ground=ctx.createLinearGradient(0,horizon,0,height);
+    ground.addColorStop(0,"rgba(9,28,41,.15)");ground.addColorStop(.32,"rgba(4,13,23,.88)");ground.addColorStop(1,"#02060d");
+    ctx.fillStyle=ground;ctx.fillRect(0,horizon,width,height-horizon);
+    ctx.beginPath();ctx.moveTo(0,height*.9);
+    for(let px=0;px<=width+24;px+=24){const ridge=height*(.84+.035*Math.sin(px/Math.max(width,1)*9+1.1)+.018*Math.sin(px/Math.max(width,1)*21));ctx.lineTo(px,ridge);}
+    ctx.lineTo(width,height);ctx.lineTo(0,height);ctx.closePath();
+    const ridgeColor=ctx.createLinearGradient(0,height*.82,0,height);ridgeColor.addColorStop(0,"#102431");ridgeColor.addColorStop(1,"#030810");ctx.fillStyle=ridgeColor;ctx.fill();
+    ctx.beginPath();ctx.moveTo(0,height*.95);
+    for(let px=0;px<=width+26;px+=26){const ridge=height*(.91+.025*Math.sin(px/Math.max(width,1)*12+time*.0005)+.015*Math.sin(px/Math.max(width,1)*25+2));ctx.lineTo(px,ridge);}
+    ctx.lineTo(width,height);ctx.lineTo(0,height);ctx.closePath();ctx.fillStyle="#030811";ctx.fill();
+    if(!reduceMotion)time+=1;
+  }
 
-    addEventListener(
-        "resize",
-        resize
-    );
-
-
-    resize();
-
+  function animate(){
+    if(document.hidden)return;
     draw();
-
+    if(!reduceMotion)frameId=requestAnimationFrame(animate);
+  }
+  window.addEventListener("resize",resize,{passive:true});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden)cancelAnimationFrame(frameId);
+    else if(!reduceMotion)animate();
+  });
+  resize();animate();
 })();
-
 </script>
 
 
