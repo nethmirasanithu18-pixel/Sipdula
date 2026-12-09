@@ -803,6 +803,101 @@ body{
 .primary-section .sipdula-primary-edit-trigger,.grade-section .sipdula-grade-edit-trigger,.notice-section .admin-panel{display:none!important}
 </style>
 
+<style id="sipdula-button-polish">
+/* Consistent button and interactive-card system */
+button {
+  font-family: inherit;
+  font-weight: 700;
+  letter-spacing: .02em;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease, border-color .18s ease, background-color .18s ease;
+}
+button:not(:disabled) { cursor: pointer; }
+button:focus-visible,
+.grade-card:focus-visible,
+.subject-card:focus-visible,
+.teacher-button:focus-visible {
+  outline: 3px solid #9ee8ff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px rgba(85,186,255,.18);
+}
+button:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(18,78,145,.28);
+}
+button:active:not(:disabled) { transform: translateY(0); box-shadow: none; }
+button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.sipdula-settings-nav,
+.admin-btn,
+.auth-email button,
+.class-time-actions button,
+#sipdulaPostModal .post-actions button,
+#sipdulaSettingsModal .settings-action,
+.sipdula-primary-edit-trigger,
+.sipdula-grade-edit-trigger {
+  min-height: 44px;
+  border-radius: 11px !important;
+  font-size: 14px;
+}
+.sipdula-settings-nav {
+  border-color: rgba(117,207,255,.62);
+  background: linear-gradient(135deg,#164b78,#263d79) !important;
+  box-shadow: 0 5px 16px rgba(36,119,190,.2);
+}
+.admin-btn,
+.class-time-actions button:first-child,
+#sipdulaPostModal .post-actions button:first-child,
+#sipdulaSettingsModal .settings-action:not(.settings-close) {
+  border-color: rgba(126,203,255,.7);
+  background: linear-gradient(135deg,#17649a,#314c99) !important;
+  color: #fff !important;
+}
+.auth-email button,
+.class-time-actions button:last-child,
+#sipdulaPostModal .post-actions button:last-child,
+#sipdulaSettingsModal .settings-close {
+  border-color: rgba(174,196,221,.3);
+  background: linear-gradient(135deg,#23354d,#202b40) !important;
+  color: #e7f0fb !important;
+}
+.sanjuni-class-button,
+.grade-card,
+.subject-card,
+.teacher-button {
+  border-radius: 15px !important;
+  transition: transform .2s ease, border-color .2s ease, background-color .2s ease, box-shadow .2s ease;
+}
+.grade-card:hover,
+.subject-card:hover,
+.teacher-button:hover,
+.sanjuni-class-button:hover {
+  transform: translateY(-5px);
+  border-color: rgba(105,198,255,.72);
+  box-shadow: 0 12px 28px rgba(22,94,166,.2);
+}
+.grade-card { border-color: rgba(126,184,235,.22); }
+.subject-card,
+.teacher-button { border-color: rgba(126,184,235,.2); }
+.sanjuni-class-button { border-color: rgba(126,184,235,.28); }
+
+.class-time-actions,
+#sipdulaPostModal .post-actions { gap: 12px; }
+@media (max-width: 480px) {
+  .class-time-actions,
+  #sipdulaPostModal .post-actions { flex-direction: column; }
+  .class-time-actions button,
+  #sipdulaPostModal .post-actions button { width: 100%; }
+  .sipdula-settings-nav { margin-left: 4px; padding: 9px 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button, .grade-card, .subject-card, .teacher-button, .sanjuni-class-button {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
 </head>
 
 <body>
@@ -1323,7 +1418,7 @@ body{
 
             <div id="noticeEditorArea" class="admin-area" style="display:none">
                 <div class="notice-form">
-                    
+                    <input id="noticePassword" type="password" autocomplete="off" placeholder="Owner access verified" style="display:none">
                     <input id="noticeTitle" type="text" placeholder="Notice title">
                     <textarea id="noticeText" placeholder="Write notice details"></textarea>
                     <p id="noticeEditMessage" aria-live="polite" style="margin:8px 0;color:#8ab8ff"></p>
@@ -1477,16 +1572,6 @@ body{
         </button>
 
         <button
-            class="admin-btn"
-            type="button"
-            onclick="resetAdminPassword()"
-            style="margin-left:8px">
-
-            FORGOT PASSWORD?
-
-        </button>
-
-        <button
             class="close"
             onclick="closeLogin()">
 
@@ -1494,7 +1579,7 @@ body{
 
         </button>
 
-        <p id="loginMessage" aria-live="polite"></p>
+        <p id="loginMessage"></p>
 
     </div>
 
@@ -1531,11 +1616,13 @@ import {
 from
 "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from
+"https://www.gstatic.com/firebasejs/12.18.0/firebase-storage.js";
+
 
 import {
     getAuth,
     signInWithEmailAndPassword,
-    sendPasswordResetEmail,
     onAuthStateChanged,
     signOut
 }
@@ -1581,7 +1668,7 @@ const app=initializeApp(firebaseConfig);
 const db=getFirestore(app);
 
 const auth=getAuth(app);
-
+const storage=getStorage(app);
 
 
 /* ================================================= */
@@ -1589,23 +1676,6 @@ const auth=getAuth(app);
 /* ================================================= */
 
 const ADMIN_EMAIL="nethmirasanithu18@gmail.com";
-
-// All cloud management actions require Firebase Authentication.
-window.sipdulaCanManage=async function(){
-    const user=auth.currentUser;
-    if(!user || !user.email) return false;
-    if(user.email.toLowerCase()===ADMIN_EMAIL.toLowerCase()) return true;
-    try{ return (await getDoc(doc(db,"authorizedEmails",user.email.toLowerCase()))).exists(); }
-    catch(e){ console.error("Access check failed:",e); return false; }
-}
-async function sipdulaLogEdit(action,details={}){
-    const user=auth.currentUser;
-    try{await addDoc(collection(db,"editHistory"),{action,details,email:user?.email||"unknown",createdAt:serverTimestamp()});}
-    catch(e){console.warn("Edit history could not be saved:",e);}
-}
-window.sipdulaAddSubjectCloud=async name=>{if(!(await window.sipdulaCanManage()))throw new Error("Not authorized");await setDoc(doc(db,"subjects",name.toLowerCase().replace(/[^a-z0-9_-]/g,"_")),{name,createdAt:serverTimestamp(),createdBy:auth.currentUser.email});await sipdulaLogEdit("Added subject",{name});};
-window.sipdulaAddGradeCloud=async entry=>{if(!(await window.sipdulaCanManage()))throw new Error("Not authorized");const id=(entry.gradeKey+"_"+entry.subject+"_"+entry.name).toLowerCase().replace(/[^a-z0-9_-]/g,"_");await setDoc(doc(db,"grades",id),{...entry,createdAt:serverTimestamp(),createdBy:auth.currentUser.email});await sipdulaLogEdit("Added grade/class",{grade:entry.gradeLabel,subject:entry.subject,teacher:entry.name});};
-
 
 
 /* ================================================= */
@@ -2064,25 +2134,16 @@ const teachers={
 /* ================================================= */
 /* PASSWORD-PROTECTED MANUAL CLASS TIME EDITOR */
 /* ================================================= */
-
+const SIPDULA_TIME_EDIT_PASSWORD = "";
 const SIPDULA_TIME_STORAGE_KEY = "sipdulaManualClassTimesV1";
 
-function loadSipdulaManualTimes(){
-    let saved={};
-    try { saved=JSON.parse(localStorage.getItem(SIPDULA_TIME_STORAGE_KEY)||"{}"); }
-    catch(e) { saved={}; }
-    Object.keys(saved).forEach(key=>{
-        const splitAt=key.lastIndexOf("|");
-        const subject=key.slice(0,splitAt), grade=Number(key.slice(splitAt+1));
-        const item=(teachers[subject]||[]).find(t=>Number(t.grade)===grade);
-        if(item && typeof saved[key]==="string") item.time=saved[key];
-    });
-}
+function loadSipdulaManualTimes(){}
 loadSipdulaManualTimes();
 
 window.editSipdulaClassTime=function(){
     const modal=document.getElementById("classTimeEditModal");
     if(!modal){alert("Class-time editor did not load. Please refresh the page.");return;}
+    document.getElementById("classTimePassword").value="";
     document.getElementById("classTimeEditMessage").textContent="";
     document.getElementById("classTimeEditMessage").style.color="";
     modal.style.display="flex";
@@ -2091,12 +2152,13 @@ window.closeClassTimeEditor=function(){
     const modal=document.getElementById("classTimeEditModal");
     if(modal) modal.style.display="none";
 };
-window.saveSipdulaClassTime=async function(){
+window.saveSipdulaClassTime=function(){
+    const password=document.getElementById("classTimePassword").value;
     const subject=document.getElementById("classTimeSubject").value;
     const grade=Number(document.getElementById("classTimeGrade").value);
     const newTime=document.getElementById("classTimeNewTime").value.trim();
     const msg=document.getElementById("classTimeEditMessage");
-    if(!(await window.sipdulaCanManage())){msg.style.color="#ffb4b4";msg.textContent="Please sign in with an authorized account.";openLogin();return;}
+    if(password!==SIPDULA_TIME_EDIT_PASSWORD){msg.style.color="#ffb4b4";msg.textContent="Incorrect password. Class time was not changed.";return;}
     if(!newTime){msg.style.color="#ffb4b4";msg.textContent="Please enter the new class time.";return;}
     const item=(teachers[subject]||[]).find(t=>Number(t.grade)===grade);
     if(!item){msg.style.color="#ffb4b4";msg.textContent="No timetable entry found for this subject and grade.";return;}
@@ -2104,23 +2166,19 @@ window.saveSipdulaClassTime=async function(){
     let saved={};
     try{saved=JSON.parse(localStorage.getItem(SIPDULA_TIME_STORAGE_KEY)||"{}");}catch(e){saved={};}
     saved[key]=newTime;
-    try{
-        localStorage.setItem(SIPDULA_TIME_STORAGE_KEY,JSON.stringify(saved));
-        const cloudId=(subject+"_"+grade).replace(/[^a-zA-Z0-9_-]/g,"_");
-        await setDoc(doc(db,"classTimes",cloudId),{category:"grade",subject,grade,time:newTime,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.email});
-        await sipdulaLogEdit("Updated class time",{subject,grade,time:newTime});
-    }catch(e){msg.style.color="#ffb4b4";msg.textContent="Could not save to Firebase. Check permissions.";return;}
+    try{localStorage.setItem(SIPDULA_TIME_STORAGE_KEY,JSON.stringify(saved));}
+    catch(e){msg.style.color="#ffb4b4";msg.textContent="Could not save. Check browser storage settings.";return;}
     item.time=newTime;
     if(typeof currentGrade!=="undefined" && currentGrade===grade){
         const details=document.getElementById("teacherDetails");
         if(details && details.classList.contains("active")) document.getElementById("detailTime").innerText=newTime;
     }
     msg.style.color="#9fe8c3";
-    msg.textContent="Saved to SIPDULA for all visitors: "+subject+" — Grade "+grade+" — "+newTime+".";
+    msg.textContent="Saved: "+subject+" — Grade "+grade+" — "+newTime+". This browser only.";
 };
 /* ================================================= */
 /* PRIMARY CLASS TIME EDITOR HELPERS */
-/* Uses Firebase Authentication and cloud storage. */
+/* Uses the same owner password and browser storage. */
 /* ================================================= */
 const SIPDULA_PRIMARY_TIME_STORAGE_KEY = "sipdulaManualPrimaryClassTimesV1";
 function getSipdulaPrimaryClassDetails(t){
@@ -2162,35 +2220,33 @@ window.loadSipdulaPrimarySelectedTime = loadSipdulaPrimarySelectedTime;
 window.editSipdulaPrimaryClassTime=function(){
     const modal=document.getElementById("primaryTimeEditModal");
     if(!modal){alert("Primary class-time editor did not load. Please refresh the page.");return;}
+    document.getElementById("primaryTimePassword").value="";
     document.getElementById("primaryTimeEditMessage").textContent="";
     document.getElementById("primaryTimeTeacher").value=primaryTeachers[0].name;
     populateSipdulaPrimaryClasses();
     modal.style.display="flex";
 };
 window.closePrimaryTimeEditor=function(){const modal=document.getElementById("primaryTimeEditModal");if(modal)modal.style.display="none";};
-window.saveSipdulaPrimaryClassTime=async function(){
+window.saveSipdulaPrimaryClassTime=function(){
+    const password=document.getElementById("primaryTimePassword").value;
     const teacher=document.getElementById("primaryTimeTeacher").value;
     const className=document.getElementById("primaryTimeClass").value;
     const newTime=document.getElementById("primaryTimeNewTime").value.trim();
     const msg=document.getElementById("primaryTimeEditMessage");
-    if(!(await window.sipdulaCanManage())){msg.style.color="#ffb4b4";msg.textContent="Please sign in with an authorized account.";openLogin();return;}
+    if(password!==SIPDULA_TIME_EDIT_PASSWORD){msg.style.color="#ffb4b4";msg.textContent="Incorrect password. Class time was not changed.";return;}
     if(!newTime){msg.style.color="#ffb4b4";msg.textContent="Please enter the new class time.";return;}
     const key=teacher+"|"+className; let saved={};
     try{saved=JSON.parse(localStorage.getItem(SIPDULA_PRIMARY_TIME_STORAGE_KEY)||"{}");}catch(e){saved={};}
     saved[key]=newTime;
-    try{
-      localStorage.setItem(SIPDULA_PRIMARY_TIME_STORAGE_KEY,JSON.stringify(saved));
-      const cloudId=("primary_"+teacher+"_"+className).replace(/[^a-zA-Z0-9_-]/g,"_");
-      await setDoc(doc(db,"classTimes",cloudId),{category:"primary",teacher,className,time:newTime,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.email});
-      await sipdulaLogEdit("Updated primary class time",{teacher,className,time:newTime});
-    }catch(e){msg.style.color="#ffb4b4";msg.textContent="Could not save to Firebase. Check permissions.";return;}
+    try{localStorage.setItem(SIPDULA_PRIMARY_TIME_STORAGE_KEY,JSON.stringify(saved));}
+    catch(e){msg.style.color="#ffb4b4";msg.textContent="Could not save. Check browser storage settings.";return;}
     const activeTeacher=window.currentPrimaryTeacher;
     const activeDetails=window.currentPrimaryClassDetails||[];
     if(activeTeacher&&activeTeacher.name===teacher){
         const item=activeDetails.find(c=>c.name===className); if(item)item.time=newTime;
         const selected=activeDetails.findIndex(c=>c.name===className); if(selected>=0&&document.getElementById("primaryDetails").classList.contains("active"))window.showPrimaryClassTime(selected);
     }
-    msg.style.color="#9fe8c3";msg.textContent="Saved to SIPDULA for all visitors: "+teacher+" — "+className+" — "+newTime+".";
+    msg.style.color="#9fe8c3";msg.textContent="Saved: "+teacher+" — "+className+" — "+newTime+". This browser only.";
 };
 
 /* ================================================= */
@@ -2313,9 +2369,7 @@ window.showPrimaryDetails=t=>{
 
     }
 
-    let savedPrimaryTimes={};
-    try{savedPrimaryTimes=JSON.parse(localStorage.getItem(SIPDULA_PRIMARY_TIME_STORAGE_KEY)||"{}");}catch(e){savedPrimaryTimes={};}
-    classDetails=classDetails.map(c=>({...c,time:savedPrimaryTimes[t.name+"|"+c.name]||c.time}));
+    classDetails=classDetails.map(c=>({...c}));
 
     window.currentPrimaryTeacher=t;
     window.currentPrimaryClassDetails=classDetails;
@@ -2661,15 +2715,11 @@ function escapeHtml(s){
 
 
 const noticeList=document.getElementById("noticeList");
-
+const SIPDULA_NOTICE_PASSWORD="";
 const SIPDULA_LOCAL_NOTICES_KEY="sipdulaPasswordNoticesV1";
 let sipdulaCloudNotices=[];
-window.sipdulaManageData={posts:[],notices:[],classes:[]};
 
-function getLocalSipdulaNotices(){
-  try { return JSON.parse(localStorage.getItem(SIPDULA_LOCAL_NOTICES_KEY)||"[]"); }
-  catch(e){ return []; }
-}
+function getLocalSipdulaNotices(){ return []; }
 
 function renderSipdulaNotices(){
   const all=[...getLocalSipdulaNotices(), ...sipdulaCloudNotices];
@@ -2677,67 +2727,36 @@ function renderSipdulaNotices(){
   if(!all.length){ noticeList.innerHTML='<p class="notice-empty">No notices yet.</p>'; return; }
   noticeList.innerHTML=all.map(n=>{
     const date=n.createdAtMs ? new Date(n.createdAtMs).toLocaleString() : (n.createdAt?.toDate ? n.createdAt.toDate().toLocaleString() : "Just now");
-    return `<div class="notice-item"><div class="notice-date">${escapeHtml(date)}</div><h3>${escapeHtml(n.title||"Notice")}</h3><p>${escapeHtml(n.text||n.description||"").replace(/\n/g,"<br>")}</p></div>`;
+    return `<div class="notice-item"><div class="notice-date">${escapeHtml(date)}</div><h3>${escapeHtml(n.title||"Notice")}</h3><p>${escapeHtml(n.text||"").replace(/\n/g,"<br>")}</p></div>`;
   }).join("");
 }
 
 const noticesQuery=query(collection(db,"notices"),orderBy("createdAt","desc"));
 onSnapshot(noticesQuery, snap=>{
   sipdulaCloudNotices=[];
-  snap.forEach(d=>{ const n=d.data(); sipdulaCloudNotices.push({...n,id:d.id,createdAtMs:n.createdAt?.toDate ? n.createdAt.toDate().getTime() : 0}); });
+  snap.forEach(d=>{ const n=d.data(); sipdulaCloudNotices.push({...n,createdAtMs:n.createdAt?.toDate ? n.createdAt.toDate().getTime() : 0}); });
   renderSipdulaNotices();
 }, err=>{
   console.error("Cloud notices could not be loaded:",err);
   renderSipdulaNotices();
 });
 
-// Keep timetable edits synchronized across all visitors and devices.
-onSnapshot(collection(db,"classTimes"),snap=>{
-  let gradeTimes={},primaryTimes={};
-  snap.forEach(d=>{
-    const v=d.data();
-    if(v.category==="grade" && v.subject && v.grade!=null){
-      gradeTimes[v.subject+"|"+v.grade]=v.time;
-      const item=(teachers[v.subject]||[]).find(t=>Number(t.grade)===Number(v.grade));
-      if(item)item.time=v.time;
-    }else if(v.category==="primary" && v.teacher && v.className){
-      primaryTimes[v.teacher+"|"+v.className]=v.time;
-    }
-  });
-  try{localStorage.setItem(SIPDULA_TIME_STORAGE_KEY,JSON.stringify(gradeTimes));localStorage.setItem(SIPDULA_PRIMARY_TIME_STORAGE_KEY,JSON.stringify(primaryTimes));}catch(e){}
-},err=>console.warn("Class times could not be synchronized:",err));
-
-// Load custom grades and subjects created by an administrator on every device.
-onSnapshot(collection(db,"grades"),snap=>{
-  const entries=snap.docs.map(d=>{const v=d.data();return {id:d.id,grade:v.grade,gradeKey:v.gradeKey||v.grade,gradeLabel:v.gradeLabel||String(v.grade),subject:v.subject,name:v.name,time:v.time};}).filter(x=>x.subject&&x.name);
-  window.sipdulaManageData.classes=entries;window.renderSipdulaManageLists?.();
-  try{localStorage.setItem("sipdulaExtraGradeClassesV1",JSON.stringify(entries));}catch(e){}
-  window.dispatchEvent(new Event("sipdulaCloudDataReady"));
-},err=>console.warn("Custom grades could not be synchronized:",err));
-onSnapshot(collection(db,"subjects"),snap=>{
-  const names=snap.docs.map(d=>d.data().name).filter(Boolean);
-  try{localStorage.setItem("sipdulaCustomSubjectsV1",JSON.stringify(names));}catch(e){}
-  window.dispatchEvent(new Event("sipdulaCloudDataReady"));
-},err=>console.warn("Custom subjects could not be synchronized:",err));
-
-/* PUBLIC POSTS: Firestore document + compressed image (Firebase Spark compatible) */
+/* PUBLIC POSTS: Firestore metadata + Firebase Storage image */
 const postsGrid=document.getElementById("sipdulaPostsGrid");
 const postsQuery=query(collection(db,"posts"),orderBy("createdAt","desc"));
 const escapePostText=(v)=>escapeHtml(v||"").replace(/\n/g,"<br>");
 onSnapshot(postsQuery,snap=>{
   if(!postsGrid)return;
-  window.sipdulaManageData.posts=snap.docs.map(d=>({id:d.id,...d.data()}));window.renderSipdulaManageLists?.();
   if(snap.empty){postsGrid.innerHTML='<p class="notice-empty">No posts published yet.</p>';return;}
   postsGrid.innerHTML=snap.docs.map(d=>{
     const post=d.data();
     const date=post.createdAt?.toDate?post.createdAt.toDate().toLocaleDateString():"Recently";
-    const imageSrc=post.imageData||post.imageUrl||"";
-    const image=imageSrc?`<img src="${escapeHtml(imageSrc)}" alt="${escapeHtml(post.title||'SIPDULA post')}" loading="lazy">`:"";
+    const image=post.imageUrl?`<img src="${escapeHtml(post.imageUrl)}" alt="${escapeHtml(post.title||'SIPDULA post')}" loading="lazy">`:'';
     return `<article class="sipdula-post-card">${image}<div class="post-copy"><h3>${escapePostText(post.title)}</h3><p>${escapePostText(post.description)}</p><small>${escapeHtml(date)}</small></div></article>`;
   }).join("");
 },err=>{console.error("Posts could not be loaded:",err);if(postsGrid)postsGrid.innerHTML='<p class="notice-empty">Posts could not be loaded. Check Firebase Firestore read rules.</p>';});
 
-window.openSipdulaPostEditor=async()=>{if(!(await window.sipdulaCanManage())){openLogin();return;}document.getElementById("sipdulaPostModal").style.display="flex";document.getElementById("sipdulaPostMessage").textContent="";};
+window.openSipdulaPostEditor=()=>{document.getElementById("sipdulaPostModal").style.display="flex";document.getElementById("sipdulaPostMessage").textContent="";};
 window.closeSipdulaPostEditor=()=>{document.getElementById("sipdulaPostModal").style.display="none";};
 window.publishSipdulaPost=async()=>{
   const title=document.getElementById("sipdulaPostTitle").value.trim();
@@ -2746,13 +2765,14 @@ window.publishSipdulaPost=async()=>{
   const msg=document.getElementById("sipdulaPostMessage");
   if(!title||!description||!file){msg.textContent="Please add a title, description and photo.";return;}
   if(!file.type.startsWith("image/")){msg.textContent="Please choose an image file.";return;}
-  if(!(await window.sipdulaCanManage())){msg.textContent="Please sign in with an authorized SIPDULA account first.";openLogin();return;}
-  msg.textContent="Preparing image and publishing post...";
+  if(file.size>5*1024*1024){msg.textContent="Image must be 5 MB or smaller.";return;}
+  msg.textContent="Uploading photo and publishing post...";
   try{
-    const imageData=await compressSipdulaImage(file);
-    if(imageData.length>680000){msg.textContent="Image is still too large after compression. Please choose a smaller photo.";return;}
-    await addDoc(collection(db,"posts"),{title,description,imageData,createdAt:serverTimestamp(),createdBy:auth.currentUser.email});
-    await sipdulaLogEdit("Published post",{title});
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+    const imageRef=storageRef(storage,`sipdula-posts/${Date.now()}_${safeName}`);
+    await uploadBytes(imageRef,file,{contentType:file.type});
+    const imageUrl=await getDownloadURL(imageRef);
+    await addDoc(collection(db,"posts"),{title,description,imageUrl,createdAt:serverTimestamp(),createdBy:"owner"});
     document.getElementById("sipdulaPostTitle").value="";
     document.getElementById("sipdulaPostDescription").value="";
     document.getElementById("sipdulaPostPhoto").value="";
@@ -2761,38 +2781,14 @@ window.publishSipdulaPost=async()=>{
   }catch(e){
     console.error("Post publishing failed:",e);
     msg.style.color="#ffb4b4";
-    msg.textContent="Could not publish. Check Firestore permissions and image size.";
+    msg.textContent="Could not publish. Firebase Storage upload and Firestore posts write permissions must be configured for the signed-in admin.";
   }
 };
-
-function compressSipdulaImage(file){
-  return new Promise((resolve,reject)=>{
-    const reader=new FileReader();
-    reader.onerror=()=>reject(new Error("Image could not be read"));
-    reader.onload=()=>{
-      const img=new Image();
-      img.onerror=()=>reject(new Error("Invalid image"));
-      img.onload=()=>{
-        const scale=Math.min(1,1200/Math.max(img.width,img.height));
-        const canvas=document.createElement("canvas");
-        canvas.width=Math.max(1,Math.round(img.width*scale));
-        canvas.height=Math.max(1,Math.round(img.height*scale));
-        const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0,canvas.width,canvas.height);
-        let quality=.78,data=canvas.toDataURL("image/jpeg",quality);
-        while(data.length>680000 && quality>.35){quality-=.08;data=canvas.toDataURL("image/jpeg",quality);}
-        resolve(data);
-      };
-      img.src=reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
 
 window.openNoticeEditor=()=>{
   const area=document.getElementById("noticeEditorArea");
   area.style.display="block";
-  document.getElementById("noticeEditMessage").textContent=auth.currentUser?"Signed in: "+auth.currentUser.email:"Please sign in with an authorized account to publish a notice.";
-  if(!auth.currentUser) openLogin();
+  document.getElementById("noticeEditMessage").textContent="Enter the owner password to add a notice.";
   area.scrollIntoView({behavior:"smooth",block:"center"});
 };
 window.closeNoticeEditor=()=>{
@@ -2859,67 +2855,13 @@ window.loginAdmin=async()=>{
 
     catch(e){
 
-        console.error("Firebase login error:", e);
-        msg.style.color="#ff6b6b";
-
-        if(e.code === "auth/invalid-credential" || e.code === "auth/wrong-password" || e.code === "auth/user-not-found"){
-            msg.innerText = "Firebase: Email or password is incorrect. (" + e.code + ")";
-        }else if(e.code === "auth/invalid-email"){
-            msg.innerText = "Firebase: Invalid email address. (auth/invalid-email)";
-        }else if(e.code === "auth/too-many-requests"){
-            msg.innerText = "Firebase: Too many attempts. Try again later. (auth/too-many-requests)";
-        }else if(e.code === "auth/network-request-failed"){
-            msg.innerText = "Firebase: Network connection failed. (auth/network-request-failed)";
-        }else if(e.code === "auth/operation-not-allowed"){
-            msg.innerText = "Firebase: Email/password sign-in is disabled. (auth/operation-not-allowed)";
-        }else if(e.code === "auth/unauthorized-domain"){
-            msg.innerText = "Firebase: Website domain is not authorized. (auth/unauthorized-domain)";
-        }else{
-            msg.innerText = "Firebase login error: " + (e.code || e.message || "unknown error");
-        }
+        msg.innerText=
+            "Login failed. Check your email and password.";
 
     }
 
 };
 
-
-window.resetAdminPassword=async()=>{
-
-    const email=document.getElementById("loginEmail").value.trim();
-    const msg=document.getElementById("loginMessage");
-
-    if(!email){
-        msg.style.color="#ff6b6b";
-        msg.innerText="Please enter your email address first.";
-        document.getElementById("loginEmail").focus();
-        return;
-    }
-
-    try{
-        await sendPasswordResetEmail(auth,email);
-        msg.style.color="#79e6a2";
-        msg.innerText="Password reset email sent. Check your inbox and spam folder.";
-    }catch(e){
-        console.error("Password reset error:",e);
-        msg.style.color="#ff6b6b";
-        if(e.code==="auth/invalid-email"){
-            msg.innerText="Please enter a valid email address.";
-        }else if(e.code==="auth/too-many-requests"){
-            msg.innerText="Too many attempts. Please try again later.";
-        }else if(e.code==="auth/operation-not-allowed"){
-            msg.innerText="Password reset is disabled. Check Firebase Authentication email/password settings. (auth/operation-not-allowed)";
-        }else if(e.code==="auth/unauthorized-domain"){
-            msg.innerText="This website domain is not authorized in Firebase Authentication. (auth/unauthorized-domain)";
-        }else if(e.code==="auth/invalid-sender" || e.code==="auth/invalid-message-payload"){
-            msg.innerText="Firebase password-reset email template/sender settings need attention. ("+e.code+")";
-        }else if(e.code==="auth/network-request-failed"){
-            msg.innerText="Network error. Check your internet connection and try again. (auth/network-request-failed)";
-        }else{
-            msg.innerText="Reset email error: "+(e.code||e.message||"unknown error");
-        }
-    }
-
-};
 
 window.logoutAdmin=()=>{
 
@@ -2933,21 +2875,22 @@ window.logoutAdmin=()=>{
 /* ================================================= */
 
 window.addNotice=async()=>{
+  const password=document.getElementById("noticePassword").value;
   const title=document.getElementById("noticeTitle").value.trim();
   const textValue=document.getElementById("noticeText").value.trim();
   const message=document.getElementById("noticeEditMessage");
+  if(password!==SIPDULA_NOTICE_PASSWORD){ message.textContent="Incorrect password. Please try again."; return; }
   if(!title||!textValue){ message.textContent="Please enter both a notice title and details."; return; }
-  if(!(await window.sipdulaCanManage())){message.textContent="Please sign in with an authorized account first.";openLogin();return;}
   message.textContent="Publishing notice...";
   try {
-    await addDoc(collection(db,"notices"),{title,text:textValue,createdAt:serverTimestamp(),createdBy:auth.currentUser.email});
-    await sipdulaLogEdit("Published notice",{title});
+    await addDoc(collection(db,"notices"),{title,text:textValue,createdAt:serverTimestamp(),createdBy:"owner"});
     document.getElementById("noticeTitle").value="";
     document.getElementById("noticeText").value="";
+    document.getElementById("noticePassword").value=SIPDULA_NOTICE_PASSWORD;
     message.textContent="Notice published. It will appear for all visitors.";
   } catch(e) {
     console.error("Notice publish failed:",e);
-    message.textContent="Could not publish. Check Firestore permissions and sign-in status.";
+    message.textContent="Could not publish to all visitors. Firebase permission/authentication must be configured; no local-only notice was created.";
   }
 };
 
@@ -3108,10 +3051,320 @@ async function loadAuthorizedEmails(){
 /* AUTH STATE */
 /* ================================================= */
 
-onAuthStateChanged(auth, user=>{
-  const loginMsg=document.getElementById("loginMessage");
-  if(loginMsg) loginMsg.textContent=user?"Signed in as "+user.email:"";
+// Notice posting now uses the simple password form; no sign-in panel is required.
+
+// Use Firebase Authentication and Firestore rules for all management actions.
+const SIPDULA_ADMIN_EMAIL = ADMIN_EMAIL.toLowerCase();
+const sipdulaRequireEditor = () => {
+  const user = auth.currentUser;
+  if (!user || !user.email) throw new Error("Please sign in with an authorized Firebase email.");
+  return user;
+};
+const sipdulaAudit = async (user, action, details) => addDoc(collection(db, "editHistory"), {
+  email: user.email, action, details: details || {}, createdAt: serverTimestamp()
 });
+const sipdulaDocKey = value => encodeURIComponent(String(value).trim());
+const sipdulaIcons = {Science:"🧪", Mathematics:"📐", English:"📖", Sinhala:"📚", Tamil:"🔤"};
+
+function sipdulaEnsureSubject(subject) {
+  const grid = document.querySelector("#subjectArea .subject-grid");
+  if (!grid || !subject || [...grid.querySelectorAll(".subject-card h3")].some(h => h.textContent.trim().toLowerCase() === subject.toLowerCase())) return;
+  const icon = sipdulaIcons[subject] || "📘";
+  const card = document.createElement("div");
+  card.className = "subject-card";
+  card.innerHTML = '<div class="subject-icon"></div><h3></h3>';
+  card.querySelector(".subject-icon").textContent = icon;
+  card.querySelector("h3").textContent = subject;
+  card.addEventListener("click", () => window.showTeachers(subject, icon));
+  grid.appendChild(card);
+}
+function sipdulaEnsureGrade(gradeKey, label) {
+  const grid = document.querySelector(".grade-grid");
+  if (!grid || [...grid.querySelectorAll(".grade-card")].some(c => String(c.dataset.grade) === String(gradeKey))) return;
+  const card = document.createElement("div");
+  card.className = "grade-card";
+  card.dataset.grade = gradeKey;
+  card.innerHTML = '<div class="grade-number"></div><p></p>';
+  card.querySelector(".grade-number").textContent = String(label);
+  card.querySelector("p").textContent = String(label).toUpperCase();
+  card.addEventListener("click", () => window.selectGrade(gradeKey));
+  grid.appendChild(card);
+}
+
+onSnapshot(collection(db, "classTimes"), snapshot => {
+  const catalog = window.teachersRef || teachers;
+  snapshot.forEach(record => {
+    const value = record.data();
+    if (value.type === "extraClass") {
+      const list = catalog[value.subject] || (catalog[value.subject] = []);
+      if (!list.some(item => String(item.grade) === String(value.gradeKey) && item.name === value.name)) {
+        list.push({grade:value.gradeKey, name:value.name, time:value.time, classes:value.gradeLabel || String(value.gradeKey), icon:sipdulaIcons[value.subject] || "📘"});
+      }
+      sipdulaEnsureSubject(value.subject);
+      sipdulaEnsureGrade(value.gradeKey, value.gradeLabel || String(value.gradeKey));
+      [["classTimeSubject", value.subject, value.subject], ["newGradeSubject", value.subject, value.subject],
+       ["classTimeGrade", value.gradeKey, value.gradeLabel || String(value.gradeKey)]].forEach(entry => {
+        const select = document.getElementById(entry[0]);
+        if (select && ![...select.options].some(option => String(option.value) === String(entry[1]))) {
+          const option = document.createElement("option"); option.value = entry[1]; option.textContent = entry[2]; select.appendChild(option);
+        }
+      });
+      return;
+    }
+    if (value.type === "grade") {
+      const item = (catalog[value.subject] || []).find(row => String(row.grade) === String(value.grade));
+      if (item) item.time = value.time || "";
+    } else if (value.type === "primary") {
+      const teacher = primaryTeachers.find(row => row.name === value.teacher);
+      if (teacher) {
+        const details = getSipdulaPrimaryClassDetails(teacher);
+        const item = details.find(row => row.name === value.className);
+        if (item) item.time = value.time || ""; else details.push({name:value.className, time:value.time || ""});
+        teacher.classDetails = details;
+      }
+    }
+  });
+}, error => console.error("Class times could not be loaded:", error));
+
+onSnapshot(collection(db, "subjects"), snapshot => {
+  snapshot.forEach(record => {
+    const name = record.data().name || record.id;
+    sipdulaEnsureSubject(name);
+    ["newGradeSubject", "classTimeSubject"].forEach(id => {
+      const select = document.getElementById(id);
+      if (select && ![...select.options].some(option => option.value === name)) {
+        const option = document.createElement("option"); option.value = name; option.textContent = name; select.appendChild(option);
+      }
+    });
+  });
+}, error => console.error("Subjects could not be loaded:", error));
+
+window.loginAdmin = async () => {
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value;
+  const message = document.getElementById("loginMessage");
+  if (!email || !password) { message.textContent = "Enter your Firebase email and password."; return; }
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    document.getElementById("loginPassword").value = "";
+    message.textContent = "";
+    window.closeLogin();
+    window.openSipdulaSettings();
+  } catch (error) {
+    console.error("Firebase sign-in failed:", error);
+    message.textContent = error.code === "auth/invalid-credential"
+      ? "Email or password is incorrect."
+      : "Sign-in failed. Check the account and Firebase setup.";
+  }
+};
+window.logoutAdmin = async () => { await signOut(auth); window.closeSipdulaSettings(); };
+window.openSipdulaSettings = () => {
+  if (!auth.currentUser) { window.openLogin(); return; }
+  document.getElementById("sipdulaSettingsPasswordBox").style.display = "none";
+  document.getElementById("sipdulaSettingsMenu").style.display = "block";
+  document.getElementById("sipdulaSettingsModal").style.display = "flex";
+  document.getElementById("sipdulaSettingsMessage").textContent = "";
+};
+window.unlockSipdulaSettings = () => window.openSipdulaSettings();
+window.lockSipdulaSettings = async () => { await signOut(auth); window.closeSipdulaSettings(); };
+window.closeSipdulaSettings = () => { document.getElementById("sipdulaSettingsModal").style.display = "none"; };
+window.launchSipdulaSetting = which => {
+  if (!auth.currentUser) { window.openLogin(); return; }
+  window.closeSipdulaSettings();
+  if (which === "grades") window.editSipdulaClassTime();
+  else if (which === "primary") window.editSipdulaPrimaryClassTime();
+  else if (which === "notice") window.openNoticeEditor();
+  else if (which === "post") window.openSipdulaPostEditor();
+};
+
+window.editSipdulaClassTime = () => {
+  if (!auth.currentUser) { window.openLogin(); return; }
+  document.getElementById("classTimeEditMessage").textContent = "";
+  document.getElementById("classTimeEditModal").style.display = "flex";
+};
+window.editSipdulaPrimaryClassTime = () => {
+  if (!auth.currentUser) { window.openLogin(); return; }
+  const select = document.getElementById("primaryTimeTeacher");
+  select.value = primaryTeachers[0].name;
+  window.populateSipdulaPrimaryClasses();
+  document.getElementById("primaryTimeEditMessage").textContent = "";
+  document.getElementById("primaryTimeEditModal").style.display = "flex";
+};
+window.populateSipdulaPrimaryClasses = () => {
+  const teacherSelect = document.getElementById("primaryTimeTeacher");
+  const classSelect = document.getElementById("primaryTimeClass");
+  if (!teacherSelect || !classSelect) return;
+  const teacher = primaryTeachers.find(row => row.name === teacherSelect.value) || primaryTeachers[0];
+  classSelect.innerHTML = "";
+  getSipdulaPrimaryClassDetails(teacher).forEach(item => {
+    const option = document.createElement("option"); option.value = item.name; option.textContent = item.name; classSelect.appendChild(option);
+  });
+  window.loadSipdulaPrimarySelectedTime();
+};
+window.loadSipdulaPrimarySelectedTime = () => {
+  const teacher = primaryTeachers.find(row => row.name === document.getElementById("primaryTimeTeacher").value);
+  const className = document.getElementById("primaryTimeClass").value;
+  const item = teacher && getSipdulaPrimaryClassDetails(teacher).find(row => row.name === className);
+  document.getElementById("primaryTimeNewTime").value = item && item.time !== "Coming Soon" ? (item.time || "") : "";
+};
+window.openAddGradeClass = () => {
+  if (!auth.currentUser) { window.openLogin(); return; }
+  const modal = document.getElementById("addGradeClassModal");
+  modal.style.display = "flex";
+  document.getElementById("addGradeClassMessage").textContent = "";
+};
+window.saveSipdulaClassTime = async () => {
+  const subject = document.getElementById("classTimeSubject").value;
+  const grade = String(document.getElementById("classTimeGrade").value);
+  const time = document.getElementById("classTimeNewTime").value.trim();
+  const message = document.getElementById("classTimeEditMessage");
+  if (!time) { message.textContent = "Enter the class time."; return; }
+  try {
+    const user = sipdulaRequireEditor();
+    await setDoc(doc(db, "classTimes", "grade-" + sipdulaDocKey(subject + "|" + grade)),
+      {type:"grade", subject, grade, time, updatedBy:user.email, updatedAt:serverTimestamp()}, {merge:true});
+    let audited = true;
+    try { await sipdulaAudit(user, "Updated class time", {subject, grade, time}); } catch (e) { audited = false; console.error(e); }
+    message.style.color = "#9fe8c3";
+    message.textContent = audited ? "Class time saved for all visitors." : "Class time saved, but edit history could not be recorded.";
+  } catch (error) {
+    console.error(error); message.style.color = "#ffb4b4";
+    message.textContent = "Could not save. Sign in with an authorized Firebase email.";
+  }
+};
+window.saveSipdulaPrimaryClassTime = async () => {
+  const teacher = document.getElementById("primaryTimeTeacher").value;
+  const className = document.getElementById("primaryTimeClass").value;
+  const time = document.getElementById("primaryTimeNewTime").value.trim();
+  const message = document.getElementById("primaryTimeEditMessage");
+  if (!time) { message.textContent = "Enter the class time."; return; }
+  try {
+    const user = sipdulaRequireEditor();
+    await setDoc(doc(db, "classTimes", "primary-" + sipdulaDocKey(teacher + "|" + className)),
+      {type:"primary", teacher, className, time, updatedBy:user.email, updatedAt:serverTimestamp()}, {merge:true});
+    let audited = true;
+    try { await sipdulaAudit(user, "Updated primary class time", {teacher, className, time}); } catch (e) { audited = false; console.error(e); }
+    message.style.color = "#9fe8c3";
+    message.textContent = audited ? "Primary class time saved for all visitors." : "Time saved, but edit history could not be recorded.";
+  } catch (error) {
+    console.error(error); message.style.color = "#ffb4b4";
+    message.textContent = "Could not save. Sign in with an authorized Firebase email.";
+  }
+};
+window.addNotice = async () => {
+  const title = document.getElementById("noticeTitle").value.trim();
+  const textValue = document.getElementById("noticeText").value.trim();
+  const message = document.getElementById("noticeEditMessage");
+  if (!title || !textValue) { message.textContent = "Enter the notice title and details."; return; }
+  try {
+    const user = sipdulaRequireEditor();
+    await addDoc(collection(db, "notices"), {title, text:textValue, createdAt:serverTimestamp(), createdBy:user.email});
+    let audited = true;
+    try { await sipdulaAudit(user, "Published notice", {title}); } catch (e) { audited = false; console.error(e); }
+    document.getElementById("noticeTitle").value = "";
+    document.getElementById("noticeText").value = "";
+    message.textContent = audited ? "Notice published for all visitors." : "Notice published, but edit history could not be recorded.";
+  } catch (error) {
+    console.error(error); message.textContent = "Could not publish. Sign in with an authorized Firebase email.";
+  }
+};
+window.openNoticeEditor = () => {
+  if (!auth.currentUser) { window.openLogin(); return; }
+  const area = document.getElementById("noticeEditorArea");
+  area.style.display = "block";
+  document.getElementById("noticeEditMessage").textContent = "Write a notice for all visitors.";
+  area.scrollIntoView({behavior:"smooth", block:"center"});
+};
+window.openSipdulaPostEditor = () => {
+  if (!auth.currentUser) { window.openLogin(); return; }
+  document.getElementById("sipdulaPostMessage").textContent = "";
+  document.getElementById("sipdulaPostModal").style.display = "flex";
+};
+
+function sipdulaCompressImage(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image(), url = URL.createObjectURL(file);
+    image.onload = () => {
+      const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      const encode = quality => canvas.toBlob(blob => {
+        if (!blob) { reject(new Error("Photo could not be compressed.")); return; }
+        if (blob.size > 620 * 1024 && quality > 0.46) { encode(quality - 0.12); return; }
+        if (blob.size > 620 * 1024) { reject(new Error("Photo is still too large. Choose a smaller image.")); return; }
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Photo could not be read."));
+        reader.readAsDataURL(blob);
+      }, "image/jpeg", quality);
+      encode(0.78);
+    };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Choose a valid image file.")); };
+    image.src = url;
+  });
+}
+window.publishSipdulaPost = async () => {
+  const title = document.getElementById("sipdulaPostTitle").value.trim();
+  const description = document.getElementById("sipdulaPostDescription").value.trim();
+  const file = document.getElementById("sipdulaPostPhoto").files[0];
+  const message = document.getElementById("sipdulaPostMessage");
+  if (!title || !description) { message.textContent = "Enter a title and description."; return; }
+  if (file && !file.type.startsWith("image/")) { message.textContent = "Choose an image file."; return; }
+  if (file && file.size > 5 * 1024 * 1024) { message.textContent = "Choose an image smaller than 5 MB."; return; }
+  message.textContent = "Publishing post...";
+  try {
+    const user = sipdulaRequireEditor();
+    const imageUrl = file ? await sipdulaCompressImage(file) : "";
+    await addDoc(collection(db, "posts"), {title, description, imageUrl, createdAt:serverTimestamp(), createdBy:user.email});
+    let audited = true;
+    try { await sipdulaAudit(user, "Published post", {title}); } catch (e) { audited = false; console.error(e); }
+    document.getElementById("sipdulaPostTitle").value = "";
+    document.getElementById("sipdulaPostDescription").value = "";
+    document.getElementById("sipdulaPostPhoto").value = "";
+    message.style.color = "#9ff0b3";
+    message.textContent = audited ? "Post published for all visitors." : "Post published, but edit history could not be recorded.";
+  } catch (error) {
+    console.error(error); message.style.color = "#ffb4b4";
+    message.textContent = error.message || "Could not publish. Sign in with an authorized Firebase email.";
+  }
+};
+
+window.addSipdulaSubject = async () => {
+  const input = document.getElementById("newSubjectName"), name = input.value.trim();
+  if (!name) { alert("Type a subject name first."); return; }
+  try {
+    const user = sipdulaRequireEditor();
+    await setDoc(doc(db, "subjects", sipdulaDocKey(name)), {name, createdBy:user.email, createdAt:serverTimestamp()}, {merge:true});
+    try { await sipdulaAudit(user, "Added subject", {name}); } catch (e) { console.error(e); }
+    document.getElementById("newGradeSubject").value = name;
+    input.value = "";
+  } catch (error) { console.error(error); alert("Could not save. Sign in with an authorized Firebase email."); }
+};
+window.saveNewGradeClass = async () => {
+  const gradeLabel = document.getElementById("newGradeNumber").value.trim();
+  const subject = document.getElementById("newGradeSubject").value;
+  const name = document.getElementById("newGradeTeacher").value.trim();
+  const time = document.getElementById("newGradeTime").value.trim();
+  const message = document.getElementById("addGradeClassMessage");
+  if (!gradeLabel || !subject || !name || !time) { message.textContent = "Enter a class, subject, teacher and time."; return; }
+  const gradeKey = gradeLabel;
+  try {
+    const user = sipdulaRequireEditor();
+    await setDoc(doc(db, "classTimes", "extra-" + sipdulaDocKey(gradeKey + "|" + subject + "|" + name)),
+      {type:"extraClass", grade:gradeKey, gradeKey, gradeLabel, subject, name, time, createdBy:user.email, createdAt:serverTimestamp()}, {merge:true});
+    try { await sipdulaAudit(user, "Added grade class", {grade:gradeLabel, subject, teacher:name, time}); } catch (e) { console.error(e); }
+    message.style.color = "#8ff0ad";
+    message.textContent = gradeLabel + " / " + subject + " saved for all visitors.";
+    setTimeout(() => window.closeAddGradeClass(), 1200);
+  } catch (error) {
+    console.error(error); message.style.color = "#ffb4b4";
+    message.textContent = "Could not save. Sign in with an authorized Firebase email.";
+  }
+};
+
 
 </script>
 
@@ -3527,8 +3780,8 @@ onAuthStateChanged(auth, user=>{
 <div class="class-time-modal" id="classTimeEditModal" role="dialog" aria-modal="true" aria-labelledby="classTimeEditTitle">
   <div class="class-time-card">
     <h2 id="classTimeEditTitle">EDIT CLASS TIMES</h2>
-    <p>Enter the owner password, select a subject and grade, then enter the new time.</p>
-
+    <p>Sign in with an authorized Firebase account, then enter the new class time.</p>
+    <input id="classTimePassword" type="password" autocomplete="off" style="display:none">
     <label for="classTimeSubject">Subject</label>
     <select id="classTimeSubject">
       <option value="Science">Science</option><option value="Mathematics">Mathematics</option><option value="English">English</option><option value="Sinhala">Sinhala</option><option value="Tamil">Tamil</option>
@@ -3546,8 +3799,8 @@ onAuthStateChanged(auth, user=>{
 <div class="class-time-modal" id="primaryTimeEditModal" role="dialog" aria-modal="true" aria-labelledby="primaryTimeEditTitle">
   <div class="class-time-card">
     <h2 id="primaryTimeEditTitle">EDIT PRIMARY CLASS TIMES</h2>
-    <p>Enter the same owner password, choose a primary teacher and class, then enter the new time.</p>
-
+    <p>Sign in with an authorized Firebase account, then choose a class and time.</p>
+    <input id="primaryTimePassword" type="password" autocomplete="off" style="display:none">
     <label for="primaryTimeTeacher">Primary teacher</label>
     <select id="primaryTimeTeacher" onchange="populateSipdulaPrimaryClasses()"></select>
     <label for="primaryTimeClass">Class / Grade</label>
@@ -3609,40 +3862,35 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
  <div class="settings-card">
   <h2 id="sipdulaSettingsTitle">⚙ SIPDULA SETTINGS</h2>
   <div id="sipdulaSettingsPasswordBox">
-   <p>Sign in with the authorized SIPDULA Firebase account to manage the website.</p>
+   <p>Sign in with an authorized Firebase account to manage the website.</p>
+   <input id="sipdulaSettingsPassword" type="password" autocomplete="off" placeholder="Owner password">
    <div id="sipdulaSettingsMessage" class="settings-msg" aria-live="polite"></div>
-   <button class="settings-action" type="button" onclick="openLogin()">ADMIN / STAFF LOGIN</button>
-   <button class="settings-action" type="button" onclick="unlockSipdulaSettings()">OPEN SETTINGS</button>
+   <button class="settings-action" type="button" onclick="unlockSipdulaSettings()">UNLOCK SETTINGS</button>
   </div>
   <div id="sipdulaSettingsMenu" style="display:none">
    <p>Select what you want to update.</p>
    <button class="settings-action" type="button" onclick="launchSipdulaSetting('grades')">📚 UPDATE GRADE 6–11 CLASS TIMES</button>
-   <button class="settings-action" type="button" onclick="window.closeSipdulaSettings();window.openSipdulaManageContent()">🗑️ DELETE POSTS / NOTICES / CLASSES</button>
    <button class="settings-action" type="button" onclick="openAddGradeClass()">➕ ADD A NEW GRADE / CLASS</button>
    <button class="settings-action" type="button" onclick="launchSipdulaSetting('primary')">🎓 UPDATE PRIMARY CLASS TIMES</button>
    <button class="settings-action" type="button" onclick="launchSipdulaSetting('notice')">📢 ADD A NOTICE</button>
    <button class="settings-action" type="button" onclick="launchSipdulaSetting('post')">📰 ADD A NEW POST</button>
-   <button class="settings-action settings-close" type="button" onclick="lockSipdulaSettings()">LOCK SETTINGS</button>
+   <button class="settings-action settings-close" type="button" onclick="lockSipdulaSettings()">SIGN OUT</button>
   </div>
   <button class="settings-action settings-close" type="button" onclick="closeSipdulaSettings()">CLOSE</button>
  </div>
 </div>
 <script>
 (()=>{
- let unlocked=false;
+ const OWNER=''; let unlocked=false;
  const modal=()=>document.getElementById('sipdulaSettingsModal');
- window.openSipdulaSettings=()=>{unlocked=false;document.getElementById('sipdulaSettingsMenu').style.display='none';document.getElementById('sipdulaSettingsMessage').textContent='';modal().style.display='flex';};
+ window.openSipdulaSettings=()=>{unlocked=false;document.getElementById('sipdulaSettingsPasswordBox').style.display='block';document.getElementById('sipdulaSettingsMenu').style.display='none';document.getElementById('sipdulaSettingsPassword').value='';document.getElementById('sipdulaSettingsMessage').textContent='';modal().style.display='flex';};
  window.closeSipdulaSettings=()=>{unlocked=false;modal().style.display='none';};
- window.lockSipdulaSettings=()=>{unlocked=false;document.getElementById('sipdulaSettingsMenu').style.display='none';document.getElementById('sipdulaSettingsMessage').textContent='Sign in again to manage SIPDULA.';};
- window.unlockSipdulaSettings=async()=>{
-   const msg=document.getElementById('sipdulaSettingsMessage');
-   if(typeof window.sipdulaCanManage!=='function' || !(await window.sipdulaCanManage())){msg.textContent='Please log in with an authorized account first.';window.openLogin();return;}
-   unlocked=true;document.getElementById('sipdulaSettingsMenu').style.display='block';msg.textContent='Access verified.';
- };
- window.launchSipdulaSetting=(which)=>{if(!unlocked)return;
-  if(which==='grades'){window.closeSipdulaSettings();window.editSipdulaClassTime();}
-  else if(which==='primary'){window.closeSipdulaSettings();window.editSipdulaPrimaryClassTime();}
-  else if(which==='notice'){window.closeSipdulaSettings();window.openNoticeEditor();}
+ window.lockSipdulaSettings=()=>{unlocked=false;document.getElementById('sipdulaSettingsPasswordBox').style.display='block';document.getElementById('sipdulaSettingsMenu').style.display='none';document.getElementById('sipdulaSettingsPassword').value='';};
+ window.unlockSipdulaSettings=()=>{if(document.getElementById('sipdulaSettingsPassword').value!==OWNER){document.getElementById('sipdulaSettingsMessage').textContent='Incorrect password.';return;}unlocked=true;document.getElementById('sipdulaSettingsPasswordBox').style.display='none';document.getElementById('sipdulaSettingsMenu').style.display='block';};
+ window.launchSipdulaSetting=(which)=>{if(!unlocked)return;const pass=OWNER;
+  if(which==='grades'){document.getElementById('classTimePassword').value=pass;window.closeSipdulaSettings();window.editSipdulaClassTime();document.getElementById('classTimePassword').value=pass;}
+  else if(which==='primary'){document.getElementById('primaryTimePassword').value=pass;window.closeSipdulaSettings();window.editSipdulaPrimaryClassTime();document.getElementById('primaryTimePassword').value=pass;}
+  else if(which==='notice'){window.closeSipdulaSettings();window.openNoticeEditor();document.getElementById('noticePassword').value=pass;document.getElementById('noticeEditMessage').textContent='Write your notice below.';}
   else if(which==='post'){window.closeSipdulaSettings();window.openSipdulaPostEditor();}
  };
 })();
@@ -3653,9 +3901,9 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
 /* Dynamic grades/classes and custom subjects. Stored in this browser's local storage. */
 (()=>{
  const KEY='sipdulaExtraGradeClassesV1', SUBJECT_KEY='sipdulaCustomSubjectsV1';
- const getSaved=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}};
+ const getSaved=()=>[];
  const saveSaved=a=>localStorage.setItem(KEY,JSON.stringify(a));
- const getSubjects=()=>{try{return JSON.parse(localStorage.getItem(SUBJECT_KEY)||'[]')}catch(e){return []}};
+ const getSubjects=()=>[];
  const iconFor=s=>({Science:'🧪',Mathematics:'📐',English:'📖',Sinhala:'📚',Tamil:'🔤'})[s]||'📘';
  function refreshSubjectOptions(){
   const sel=document.getElementById('newGradeSubject'); if(!sel)return;
@@ -3689,20 +3937,17 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
   const gradeSelect=document.getElementById('classTimeGrade');
   if(gradeSelect)saved.forEach(x=>{const key=x.gradeKey||x.grade;if(![...gradeSelect.options].some(o=>String(o.value)===String(key))){const o=document.createElement('option');o.value=key;o.textContent=x.gradeLabel||String(key);gradeSelect.appendChild(o)}});
  }
- window.addEventListener('sipdulaCloudDataReady',()=>{applySaved();refreshSubjectOptions();});
- window.addSipdulaSubject=async()=>{
+ window.addSipdulaSubject=()=>{
   const input=document.getElementById('newSubjectName'),name=input.value.trim();
   if(!name){alert('Type a subject name first.');return;}
-  if(!(await window.sipdulaCanManage())){alert('Please sign in with an authorized account first.');window.openLogin();return;}
   const all=['Science','Mathematics','English','Sinhala','Tamil',...getSubjects()];
   if(all.some(x=>x.toLowerCase()===name.toLowerCase())){alert('This subject already exists.');return;}
   const arr=getSubjects();arr.push(name);localStorage.setItem(SUBJECT_KEY,JSON.stringify(arr));
-  try{await window.sipdulaAddSubjectCloud(name);}catch(e){console.error(e);alert('Could not save subject to Firebase.');return;}
   refreshSubjectOptions();document.getElementById('newGradeSubject').value=name;addSubjectCard(name);input.value='';
  };
  window.openAddGradeClass=()=>{refreshSubjectOptions();document.getElementById('addGradeClassModal').style.display='flex';document.getElementById('addGradeClassMessage').textContent='';};
  window.closeAddGradeClass=()=>{document.getElementById('addGradeClassModal').style.display='none';};
- window.saveNewGradeClass=async()=>{
+ window.saveNewGradeClass=()=>{
   const gradeLabel=document.getElementById('newGradeNumber').value.trim();
   const gradeKey=gradeLabel;
   const subject=document.getElementById('newGradeSubject').value;
@@ -3710,63 +3955,22 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
   const time=document.getElementById('newGradeTime').value.trim();
   const msg=document.getElementById('addGradeClassMessage');
   if(!gradeLabel||!subject||!name||!time){msg.textContent='Please enter a grade/class name, subject, teacher and class time.';return;}
-  if(!(await window.sipdulaCanManage())){msg.textContent='Please sign in with an authorized account first.';window.openLogin();return;}
   const entry={grade:gradeKey,gradeKey,gradeLabel,subject,name,time};
   const arr=getSaved();
   if(arr.some(x=>String(x.gradeKey||x.grade)===gradeKey&&x.subject===subject&&x.name.toLowerCase()===name.toLowerCase())){msg.textContent='This grade, subject and teacher are already added.';return;}
   arr.push(entry);saveSaved(arr);
-  try{await window.sipdulaAddGradeCloud(entry);}catch(e){console.error(e);msg.textContent='Could not save this class to Firebase. Check permissions.';return;}
   const teachersObj=window.teachersRef;
   if(teachersObj){(teachersObj[subject]||(teachersObj[subject]=[])).push({grade:gradeKey,name,time,classes:gradeLabel,icon:iconFor(subject)});}
   addSubjectCard(subject);addGradeCard(gradeKey,gradeLabel);
   const gradeSelect=document.getElementById('classTimeGrade');
   if(gradeSelect&&![...gradeSelect.options].some(o=>String(o.value)===gradeKey)){const o=document.createElement('option');o.value=gradeKey;o.textContent=gradeLabel;gradeSelect.appendChild(o);}
-  msg.style.color='#8ff0ad';msg.textContent=gradeLabel+' / '+subject+' class added for all visitors.';
+  msg.style.color='#8ff0ad';msg.textContent=gradeLabel+' / '+subject+' class added. It is saved in this browser only.';
   setTimeout(()=>window.closeAddGradeClass(),1200);
  };
  document.addEventListener('DOMContentLoaded',()=>{try{window.teachersRef=teachers;}catch(e){} applySaved();});
 })();
 </script>
 
-
-<!-- ADMIN CONTENT DELETE MANAGER -->
-<div id="sipdulaManageModal" class="class-time-modal" style="display:none;z-index:10050;overflow:auto;">
- <div class="class-time-box" style="max-width:760px;max-height:88vh;overflow:auto;">
-  <h2>MANAGE WEBSITE CONTENT</h2>
-  <p>Delete published posts, notices and added classes. Deletion affects all visitors.</p>
-  <h3>POSTS</h3><div id="managePostsList"></div>
-  <h3>NOTICES</h3><div id="manageNoticesList"></div>
-  <h3>ADDED CLASSES</h3><div id="manageClassesList"></div>
-  <div class="class-time-actions"><button type="button" onclick="document.getElementById('sipdulaManageModal').style.display='none'">CLOSE</button></div>
- </div>
-</div>
-<script>
-(()=>{
- const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const row=(label,kind,id)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px;margin:6px 0;background:#102443;border:1px solid #31527c;border-radius:9px;color:#fff"><span>${esc(label)}</span><button type="button" style="background:#a52838;color:white;border:0;border-radius:7px;padding:7px 12px;cursor:pointer" onclick="window.sipdulaDeleteItem('${kind}','${esc(id)}')">DELETE</button></div>`;
- window.renderSipdulaManageLists=()=>{
-  const d=window.sipdulaManageData||{};
-  const put=(id,html,empty)=>{const el=document.getElementById(id);if(el)el.innerHTML=html||`<p style="color:#aaa">${empty}</p>`};
-  put('managePostsList',(d.posts||[]).map(x=>row(x.title||'Untitled post','posts',x.id)).join(''),'No posts.');
-  put('manageNoticesList',(d.notices||[]).map(x=>row(x.title||'Untitled notice','notices',x.id)).join(''),'No notices.');
-  put('manageClassesList',(d.classes||[]).map(x=>row(`${x.gradeLabel||x.grade} · ${x.subject} · ${x.name}`,'grades',x.id)).join(''),'No added classes.');
- };
- window.openSipdulaManageContent=async()=>{if(!(await window.sipdulaCanManage())){window.openLogin();return;}window.renderSipdulaManageLists();document.getElementById('sipdulaManageModal').style.display='flex';};
- window.sipdulaDeleteItem=async(kind,id)=>{
-  if(!['posts','notices','grades'].includes(kind)||!(await window.sipdulaCanManage())){alert('Admin permission required.');return;}
-  const label=kind==='posts'?'post':kind==='notices'?'notice':'class';
-  if(!confirm(`Delete this ${label}? This cannot be undone.`))return;
-  try{
-   await deleteDoc(doc(db,kind,id));
-   if(kind==='grades'){
-    const item=(window.sipdulaManageData.classes||[]).find(x=>x.id===id);
-    if(item){const key='sipdulaExtraGradeClassesV1';const arr=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify(arr.filter(x=>!(String(x.gradeKey||x.grade)===String(item.gradeKey||item.grade)&&x.subject===item.subject&&x.name===item.name))));}
-   }
-   await sipdulaLogEdit('Deleted '+label,{id});
-   alert(`${label[0].toUpperCase()+label.slice(1)} deleted.`);
-  }catch(e){console.error(e);alert('Delete failed. Check Firestore rules and admin permission.');}
- };
-})();
-</script>
 </body>
 </html>
+
