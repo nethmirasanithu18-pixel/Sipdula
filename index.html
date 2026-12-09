@@ -3152,9 +3152,17 @@ window.loginAdmin = async () => {
     window.openSipdulaSettings();
   } catch (error) {
     console.error("Firebase sign-in failed:", error);
-    message.textContent = error.code === "auth/invalid-credential"
-      ? "Email or password is incorrect."
-      : "Sign-in failed. Check the account and Firebase setup.";
+    const code = (error && error.code) || "unknown";
+    const signInErrors = {
+      "auth/unauthorized-domain": "This website is not authorized in Firebase",
+      "auth/operation-not-allowed": "Email/password sign-in is disabled in Firebase",
+      "auth/network-request-failed": "Could not reach Firebase; check the internet connection",
+      "auth/too-many-requests": "Too many sign-in attempts; wait before trying again",
+      "auth/invalid-api-key": "Firebase rejected the app API key"
+    };
+    message.textContent = code === "auth/invalid-credential"
+      ? "Email or password is incorrect (" + code + ")."
+      : (signInErrors[code] || "Sign-in failed") + " (" + code + ").";
   }
 };
 window.logoutAdmin = async () => { await signOut(auth); window.closeSipdulaSettings(); };
