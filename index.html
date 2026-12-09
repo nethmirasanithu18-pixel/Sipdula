@@ -779,6 +779,9 @@ body{
 .sipdula-post-card h3{margin:0 0 10px;color:#80caff}
 .sipdula-post-card p{line-height:1.6;white-space:pre-wrap;margin:0}
 .sipdula-post-card small{display:block;color:#9fb5d3;margin-top:14px}
+.sipdula-content-delete{margin-top:14px;padding:9px 13px;border:1px solid #ff8290;border-radius:9px;background:#5c1c2b;color:#fff;font-weight:700;cursor:pointer}
+.sipdula-content-delete:hover{background:#7a2435}
+.sipdula-content-delete:disabled{opacity:.6;cursor:wait}
 #sipdulaPostModal{display:none;position:fixed;inset:0;z-index:10060;background:#000c;align-items:center;justify-content:center;padding:16px}
 #sipdulaPostModal .post-modal-card{width:min(560px,100%);max-height:92vh;overflow:auto;padding:24px;border:1px solid #55baff;border-radius:16px;background:#07152b;color:white}
 #sipdulaPostModal label{display:block;margin:12px 0 6px;color:#cfe4ff}
@@ -2718,6 +2721,7 @@ const noticeList=document.getElementById("noticeList");
 const SIPDULA_NOTICE_PASSWORD="";
 const SIPDULA_LOCAL_NOTICES_KEY="sipdulaPasswordNoticesV1";
 let sipdulaCloudNotices=[];
+let sipdulaCloudPosts=[];
 
 function getLocalSipdulaNotices(){ return []; }
 
@@ -2727,14 +2731,16 @@ function renderSipdulaNotices(){
   if(!all.length){ noticeList.innerHTML='<p class="notice-empty">No notices yet.</p>'; return; }
   noticeList.innerHTML=all.map(n=>{
     const date=n.createdAtMs ? new Date(n.createdAtMs).toLocaleString() : (n.createdAt?.toDate ? n.createdAt.toDate().toLocaleString() : "Just now");
-    return `<div class="notice-item"><div class="notice-date">${escapeHtml(date)}</div><h3>${escapeHtml(n.title||"Notice")}</h3><p>${escapeHtml(n.text||"").replace(/\n/g,"<br>")}</p></div>`;
+    const removeButton=auth.currentUser&&n.id?`<button class="sipdula-content-delete" type="button" data-delete-notice="${escapeHtml(n.id)}">DELETE NOTICE</button>`:"";
+    return `<div class="notice-item"><div class="notice-date">${escapeHtml(date)}</div><h3>${escapeHtml(n.title||"Notice")}</h3><p>${escapeHtml(n.text||"").replace(/\n/g,"<br>")}</p>${removeButton}</div>`;
   }).join("");
+  noticeList.querySelectorAll("[data-delete-notice]").forEach(button=>button.addEventListener("click",()=>window.deleteSipdulaNotice(button.dataset.deleteNotice)));
 }
 
 const noticesQuery=query(collection(db,"notices"),orderBy("createdAt","desc"));
 onSnapshot(noticesQuery, snap=>{
   sipdulaCloudNotices=[];
-  snap.forEach(d=>{ const n=d.data(); sipdulaCloudNotices.push({...n,createdAtMs:n.createdAt?.toDate ? n.createdAt.toDate().getTime() : 0}); });
+  snap.forEach(d=>{ const n=d.data(); sipdulaCloudNotices.push({...n,id:d.id,createdAtMs:n.createdAt?.toDate ? n.createdAt.toDate().getTime() : 0}); });
   renderSipdulaNotices();
 }, err=>{
   console.error("Cloud notices could not be loaded:",err);
@@ -2745,16 +2751,22 @@ onSnapshot(noticesQuery, snap=>{
 const postsGrid=document.getElementById("sipdulaPostsGrid");
 const postsQuery=query(collection(db,"posts"),orderBy("createdAt","desc"));
 const escapePostText=(v)=>escapeHtml(v||"").replace(/\n/g,"<br>");
-onSnapshot(postsQuery,snap=>{
+function renderSipdulaPosts(){
   if(!postsGrid)return;
-  if(snap.empty){postsGrid.innerHTML='<p class="notice-empty">No posts published yet.</p>';return;}
-  postsGrid.innerHTML=snap.docs.map(d=>{
-    const post=d.data();
+  if(!sipdulaCloudPosts.length){postsGrid.innerHTML='<p class="notice-empty">No posts published yet.</p>';return;}
+  postsGrid.innerHTML=sipdulaCloudPosts.map(post=>{
     const date=post.createdAt?.toDate?post.createdAt.toDate().toLocaleDateString():"Recently";
     const image=post.imageUrl?`<img src="${escapeHtml(post.imageUrl)}" alt="${escapeHtml(post.title||'SIPDULA post')}" loading="lazy">`:'';
-    return `<article class="sipdula-post-card">${image}<div class="post-copy"><h3>${escapePostText(post.title)}</h3><p>${escapePostText(post.description)}</p><small>${escapeHtml(date)}</small></div></article>`;
+    const removeButton=auth.currentUser&&post.id?`<button class="sipdula-content-delete" type="button" data-delete-post="${escapeHtml(post.id)}">DELETE POST</button>`:"";
+    return `<article class="sipdula-post-card">${image}<div class="post-copy"><h3>${escapePostText(post.title)}</h3><p>${escapePostText(post.description)}</p><small>${escapeHtml(date)}</small>${removeButton}</div></article>`;
   }).join("");
+  postsGrid.querySelectorAll("[data-delete-post]").forEach(button=>button.addEventListener("click",()=>window.deleteSipdulaPost(button.dataset.deletePost)));
+}
+onSnapshot(postsQuery,snap=>{
+  sipdulaCloudPosts=snap.docs.map(d=>({...d.data(),id:d.id}));
+  renderSipdulaPosts();
 },err=>{console.error("Posts could not be loaded:",err);if(postsGrid)postsGrid.innerHTML='<p class="notice-empty">Posts could not be loaded. Check Firebase Firestore read rules.</p>';});
+onAuthStateChanged(auth,()=>{renderSipdulaNotices();renderSipdulaPosts();});
 
 window.openSipdulaPostEditor=()=>{document.getElementById("sipdulaPostModal").style.display="flex";document.getElementById("sipdulaPostMessage").textContent="";};
 window.closeSipdulaPostEditor=()=>{document.getElementById("sipdulaPostModal").style.display="none";};
@@ -2793,6 +2805,7 @@ window.openNoticeEditor=()=>{
 };
 window.closeNoticeEditor=()=>{
   document.getElementById("noticeEditorArea").style.display="none";
+  document.getElementById("noticeEditorArea").closest(".admin-panel")?.style.removeProperty("display");
   document.getElementById("noticeEditMessage").textContent="";
 };
 
@@ -3277,9 +3290,40 @@ window.addNotice = async () => {
     console.error(error); message.textContent = "Could not publish. Sign in with an authorized Firebase email.";
   }
 };
+window.deleteSipdulaNotice = async id => {
+  if (!id || !auth.currentUser) { window.openLogin(); return; }
+  if (!confirm("Delete this notice permanently? This cannot be undone.")) return;
+  const button = document.querySelector(`[data-delete-notice="${CSS.escape(id)}"]`);
+  if (button) { button.disabled = true; button.textContent = "DELETING…"; }
+  try {
+    const user = sipdulaRequireEditor();
+    await deleteDoc(doc(db, "notices", id));
+    try { await sipdulaAudit(user, "Deleted notice", {id}); } catch (auditError) { console.error("Notice deletion history could not be recorded:", auditError); }
+  } catch (error) {
+    console.error("Notice deletion failed:", error);
+    if (button) { button.disabled = false; button.textContent = "DELETE NOTICE"; }
+    alert("Could not delete this notice. Check that this Firebase account has permission.");
+  }
+};
+window.deleteSipdulaPost = async id => {
+  if (!id || !auth.currentUser) { window.openLogin(); return; }
+  if (!confirm("Delete this post permanently? This cannot be undone.")) return;
+  const button = document.querySelector(`[data-delete-post="${CSS.escape(id)}"]`);
+  if (button) { button.disabled = true; button.textContent = "DELETING…"; }
+  try {
+    const user = sipdulaRequireEditor();
+    await deleteDoc(doc(db, "posts", id));
+    try { await sipdulaAudit(user, "Deleted post", {id}); } catch (auditError) { console.error("Post deletion history could not be recorded:", auditError); }
+  } catch (error) {
+    console.error("Post deletion failed:", error);
+    if (button) { button.disabled = false; button.textContent = "DELETE POST"; }
+    alert("Could not delete this post. Check that this Firebase account has permission.");
+  }
+};
 window.openNoticeEditor = () => {
   if (!auth.currentUser) { window.openLogin(); return; }
   const area = document.getElementById("noticeEditorArea");
+  area.closest(".admin-panel")?.style.setProperty("display", "block", "important");
   area.style.display = "block";
   document.getElementById("noticeEditMessage").textContent = "Write a notice for all visitors.";
   area.scrollIntoView({behavior:"smooth", block:"center"});
