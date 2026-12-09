@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://nethmirasanithu18-pixel.github.io/Sipdula/sitemap.xml
