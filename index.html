@@ -15,6 +15,12 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SIPDULA">
 <meta name="theme-color" content="#071a3d">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon.ico">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SIPDULA">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Sinhala:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -3119,10 +3125,39 @@ onSnapshot(collection(db, "classTimes"), snapshot => {
     } else if (value.type === "primary") {
       const teacher = primaryTeachers.find(row => row.name === value.teacher);
       if (teacher) {
+        // Apply the Firestore value to the shared teacher data used by both
+        // the public class-time display and the Primary settings editor.
         const details = getSipdulaPrimaryClassDetails(teacher);
         const item = details.find(row => row.name === value.className);
-        if (item) item.time = value.time || ""; else details.push({name:value.className, time:value.time || ""});
+        if (item) item.time = value.time || "Coming Soon";
+        else details.push({name:value.className, time:value.time || "Coming Soon"});
         teacher.classDetails = details;
+
+        // If this teacher's details are already open, update the displayed
+        // time immediately instead of requiring visitors to close/reopen it.
+        if (window.currentPrimaryTeacher && window.currentPrimaryTeacher.name === teacher.name) {
+          const current = window.currentPrimaryClassDetails || [];
+          const openItem = current.find(row => row.name === value.className);
+          if (openItem) openItem.time = value.time || "Coming Soon";
+          else current.push({name:value.className, time:value.time || "Coming Soon"});
+          window.currentPrimaryClassDetails = current;
+          const timeBox = document.getElementById("primaryTime");
+          const shownName = timeBox && timeBox.querySelector(".time-class-name");
+          const shownValue = timeBox && timeBox.querySelector(".time-value");
+          if (shownName && shownValue && shownName.textContent.trim() === value.className) {
+            shownValue.textContent = value.time || "Coming Soon";
+          }
+        }
+
+        // Keep the selected value in the editor synchronized as well.
+        const editorTeacher = document.getElementById("primaryTimeTeacher");
+        const editorClass = document.getElementById("primaryTimeClass");
+        if (editorTeacher && editorClass && editorTeacher.value === teacher.name && editorClass.value === value.className) {
+          const input = document.getElementById("primaryTimeNewTime");
+          if (input && document.getElementById("primaryTimeEditModal")?.style.display === "flex") {
+            input.value = value.time || "";
+          }
+        }
       }
     }
   });
@@ -3253,6 +3288,23 @@ window.saveSipdulaPrimaryClassTime = async () => {
     const user = sipdulaRequireEditor();
     await setDoc(doc(db, "classTimes", "primary-" + sipdulaDocKey(teacher + "|" + className)),
       {type:"primary", teacher, className, time, updatedBy:user.email, updatedAt:serverTimestamp()}, {merge:true});
+    const teacherRow = primaryTeachers.find(row => row.name === teacher);
+    if (teacherRow) {
+      const details = getSipdulaPrimaryClassDetails(teacherRow);
+      const item = details.find(row => row.name === className);
+      if (item) item.time = time; else details.push({name:className, time});
+      teacherRow.classDetails = details;
+      if (window.currentPrimaryTeacher && window.currentPrimaryTeacher.name === teacher) {
+        const current = window.currentPrimaryClassDetails || [];
+        const currentItem = current.find(row => row.name === className);
+        if (currentItem) currentItem.time = time; else current.push({name:className, time});
+        window.currentPrimaryClassDetails = current;
+        const timeBox = document.getElementById("primaryTime");
+        const shownName = timeBox && timeBox.querySelector(".time-class-name");
+        const shownValue = timeBox && timeBox.querySelector(".time-value");
+        if (shownName && shownValue && shownName.textContent.trim() === className) shownValue.textContent = time;
+      }
+    }
     let audited = true;
     try { await sipdulaAudit(user, "Updated primary class time", {teacher, className, time}); } catch (e) { audited = false; console.error(e); }
     message.style.color = "#9fe8c3";
