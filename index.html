@@ -732,9 +732,12 @@ body{isolation:isolate;background:transparent!important}
         padding:0 20px
     }
 
-    nav div:last-child{
+    nav .nav-links{
         display:none
     }
+
+    .mobile-menu-toggle{display:flex}
+
 
     .sipdula{
         letter-spacing:6px
@@ -897,6 +900,16 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
     scroll-behavior: auto !important;
   }
 }
+
+/* Mobile three-dot navigation */
+.mobile-menu-toggle{display:none;align-items:center;justify-content:center;width:42px;height:42px;border:1px solid rgba(117,207,255,.55);border-radius:12px;background:linear-gradient(135deg,#123d70,#263d79);color:#fff;font-size:30px;line-height:1;cursor:pointer;box-shadow:0 5px 16px rgba(36,119,190,.2)}
+.mobile-nav-menu{display:none;position:absolute;top:62px;right:16px;min-width:190px;padding:10px;border:1px solid rgba(117,207,255,.4);border-radius:14px;background:rgba(4,14,34,.97);backdrop-filter:blur(18px);box-shadow:0 14px 35px #0009;flex-direction:column;gap:3px;z-index:1001}
+.mobile-nav-menu a{display:block;margin:0;padding:12px 14px;border-radius:9px;color:#eaf4ff;text-decoration:none;font-size:13px;letter-spacing:1.5px}
+.mobile-nav-menu a:hover{background:#164b78;color:#fff}
+.mobile-nav-menu .sipdula-settings-nav{margin:5px 0 0;width:100%}
+.mobile-nav-menu.open{display:flex}
+@media(min-width:651px){.mobile-nav-menu{display:none!important}}
+
 </style>
 </head>
 
@@ -916,7 +929,7 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
         SIPDULA
     </div>
 
-    <div>
+    <div class="nav-links">
         <a href="#home">HOME</a>
         <a href="#primary">PRIMARY</a>
         <a href="#grades">GRADES</a>
@@ -924,6 +937,17 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
         <a href="#contact">CONTACT</a>
         <a href="#future">FUTURE</a>
         <button type="button" class="sipdula-settings-nav" onclick="openSipdulaSettings()">⚙ SETTINGS</button>
+    </div>
+
+    <button class="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" onclick="toggleMobileMenu()">⋮</button>
+    <div class="mobile-nav-menu" id="mobileNavMenu">
+        <a href="#home" onclick="closeMobileMenu()">HOME</a>
+        <a href="#primary" onclick="closeMobileMenu()">PRIMARY</a>
+        <a href="#grades" onclick="closeMobileMenu()">GRADES</a>
+        <a href="#notice" onclick="closeMobileMenu()">NOTICE</a>
+        <a href="#contact" onclick="closeMobileMenu()">CONTACT</a>
+        <a href="#future" onclick="closeMobileMenu()">FUTURE</a>
+        <button type="button" class="sipdula-settings-nav" onclick="closeMobileMenu();openSipdulaSettings()">⚙ SETTINGS</button>
     </div>
 
 </nav>
@@ -3665,5 +3689,26 @@ document.addEventListener("DOMContentLoaded", function initPrimaryTimeEditor(){
 
 
 
+
+<script>
+function toggleMobileMenu(){
+  const menu=document.getElementById('mobileNavMenu');
+  const button=document.querySelector('.mobile-menu-toggle');
+  if(!menu||!button)return;
+  const isOpen=menu.classList.toggle('open');
+  button.setAttribute('aria-expanded',String(isOpen));
+}
+function closeMobileMenu(){
+  const menu=document.getElementById('mobileNavMenu');
+  const button=document.querySelector('.mobile-menu-toggle');
+  if(menu)menu.classList.remove('open');
+  if(button)button.setAttribute('aria-expanded','false');
+}
+document.addEventListener('click',function(event){
+  const menu=document.getElementById('mobileNavMenu');
+  const button=document.querySelector('.mobile-menu-toggle');
+  if(menu&&button&&!menu.contains(event.target)&&!button.contains(event.target))closeMobileMenu();
+});
+</script>
 </body>
 </html>
