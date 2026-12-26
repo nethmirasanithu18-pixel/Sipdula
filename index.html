@@ -729,7 +729,8 @@ body{isolation:isolate;background:transparent!important}
 @media(max-width:650px){
 
     nav{
-        padding:0 20px
+        padding:0 20px;
+        overflow:visible
     }
 
     nav .nav-links{
@@ -902,12 +903,13 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
 }
 
 /* Mobile three-dot navigation */
-.mobile-menu-toggle{display:none;align-items:center;justify-content:center;width:42px;height:42px;border:1px solid rgba(117,207,255,.55);border-radius:12px;background:linear-gradient(135deg,#123d70,#263d79);color:#fff;font-size:30px;line-height:1;cursor:pointer;box-shadow:0 5px 16px rgba(36,119,190,.2)}
-.mobile-nav-menu{display:none;position:absolute;top:62px;right:16px;min-width:190px;padding:10px;border:1px solid rgba(117,207,255,.4);border-radius:14px;background:rgba(4,14,34,.97);backdrop-filter:blur(18px);box-shadow:0 14px 35px #0009;flex-direction:column;gap:3px;z-index:1001}
+.mobile-menu-toggle{display:none;position:relative;z-index:1002;align-items:center;justify-content:center;width:42px;height:42px;border:1px solid rgba(117,207,255,.55);border-radius:12px;background:linear-gradient(135deg,#123d70,#263d79);color:#fff;font-size:30px;line-height:1;cursor:pointer;box-shadow:0 5px 16px rgba(36,119,190,.2)}
+.mobile-nav-menu{display:none;position:fixed;top:76px;right:16px;min-width:190px;padding:10px;border:1px solid rgba(117,207,255,.4);border-radius:14px;background:rgba(4,14,34,.97);backdrop-filter:blur(18px);box-shadow:0 14px 35px #0009;flex-direction:column;gap:3px;z-index:1001}
 .mobile-nav-menu a{display:block;margin:0;padding:12px 14px;border-radius:9px;color:#eaf4ff;text-decoration:none;font-size:13px;letter-spacing:1.5px}
 .mobile-nav-menu a:hover{background:#164b78;color:#fff}
 .mobile-nav-menu .sipdula-settings-nav{margin:5px 0 0;width:100%}
 .mobile-nav-menu.open{display:flex}
+@media(max-width:650px){.mobile-menu-toggle{display:flex!important}.mobile-nav-menu.open{display:flex!important}}
 @media(min-width:651px){.mobile-nav-menu{display:none!important}}
 
 </style>
@@ -2318,6 +2320,10 @@ if(primaryGrid && primaryGrid.children.length===0) primaryTeachers.forEach(t=>{
 /* ================================================= */
 
 window.showPrimaryDetails=t=>{
+    // Always use the canonical teacher object from the Firebase-backed data.
+    // The static HTML cards pass fresh inline objects; using those objects
+    // would hide class-time updates received from Firestore.
+    t = primaryTeachers.find(row => row.name === t.name) || t;
 
     document.getElementById(
         "primaryIcon"
@@ -2337,61 +2343,9 @@ window.showPrimaryDetails=t=>{
     /* Click a class/grade to see its exact time.       */
     /* ================================================= */
 
-    let classDetails=t.classDetails;
-
-    if(!classDetails){
-
-        if(t.name==="Jeewa Kottage"){
-
-            classDetails=[
-                {name:"Grade 2",time:"Sunday 3:30pm-5:30pm"},
-                {name:"Grade 3",time:"Sunday 2:00pm-4:00pm"},
-                {name:"Grade 4",time:"Sunday 3:30pm-5:30pm"},
-                {name:"Grade 5",time:"Sunday 4:00pm-6:00pm"}
-            ];
-
-        }
-        else if(t.name==="Priyanthi Abeysundara"){
-
-            classDetails=[
-                {name:"Grade 1",time:"4:00pm-6:00pm"},
-                {name:"Grade 2",time:"4:00pm-6:00pm"}
-            ];
-
-        }
-        else if(t.name==="Ashoka Indrani"){
-
-            classDetails=[
-                {name:"Akuru Hururu",time:"3:00pm-5:00pm"}
-            ];
-
-        }
-        else if(t.name==="Saduni Jeewanthi"){
-
-            classDetails=[
-                {name:"Akuru Hururu",time:"9:00am-11:00am"}
-            ];
-
-        }
-        else if(t.name==="Yenali Manodya"){
-
-            classDetails=[
-                {name:"Primary Dance",time:"Sunday 11:00am-1:00pm"}
-            ];
-
-        }
-        else{
-
-            classDetails=[
-                {
-                    name:t.classes||t.section,
-                    time:t.time||"Coming Soon"
-                }
-            ];
-
-        }
-
-    }
+    // Use the same class-detail source as the Firebase editor and listener.
+    // This keeps edited times visible to every visitor after refresh.
+    let classDetails = getSipdulaPrimaryClassDetails(t);
 
     classDetails=classDetails.map(c=>({...c}));
 
@@ -3320,6 +3274,7 @@ window.saveSipdulaPrimaryClassTime = async () => {
       const item = details.find(row => row.name === className);
       if (item) item.time = time; else details.push({name:className, time});
       teacherRow.classDetails = details;
+      // Update the currently-open detail list from the canonical saved data.
       if (window.currentPrimaryTeacher && window.currentPrimaryTeacher.name === teacher) {
         const current = window.currentPrimaryClassDetails || [];
         const currentItem = current.find(row => row.name === className);
@@ -3709,6 +3664,7 @@ document.addEventListener('click',function(event){
   const button=document.querySelector('.mobile-menu-toggle');
   if(menu&&button&&!menu.contains(event.target)&&!button.contains(event.target))closeMobileMenu();
 });
+document.addEventListener('keydown',function(event){if(event.key==='Escape')closeMobileMenu();});
 </script>
 </body>
 </html>
