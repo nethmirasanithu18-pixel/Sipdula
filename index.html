@@ -32,7 +32,7 @@
 html{scroll-behavior:smooth}
 
 body{
-    background:#020308;
+    background:#020711;
     color:white;
     font-family:Inter,"Noto Sans Sinhala",Arial,sans-serif;
     overflow-x:hidden
@@ -48,8 +48,13 @@ body::before{
 #particles{
     position:fixed;
     inset:0;
-    z-index:-1;
-    pointer-events:none
+    z-index:0;
+    pointer-events:none;
+    overflow:hidden
+}
+.hero,.grade-section,.primary-section,.notice-section,.contact-section,footer{
+    position:relative;
+    z-index:1
 }
 
 .particle{position:absolute;width:2px;height:2px;background:#9bf7dc;border-radius:50%;box-shadow:0 0 10px #64e6d0;opacity:.62;animation:float linear infinite}
@@ -251,6 +256,12 @@ nav a:hover{
     color:#aaa;
     letter-spacing:2px
 }
+
+/* Subject-first secondary navigation */
+.subject-home-card .grade-number{font-size:52px;line-height:1.2}
+.subject-home-card p{font-size:13px;font-weight:800;letter-spacing:1.5px}
+.grade-picker-grid{margin:0 auto 30px;max-width:1000px}
+#secondaryGradePrompt{margin-top:28px!important}
 
 /* ===== SUBJECTS ===== */
 
@@ -1106,11 +1117,11 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
     id="grades">
 
     <h2 class="title">
-        SELECT YOUR <span>GRADE</span>
+        SECONDARY <span>SUBJECTS</span>
     </h2>
 
     <p class="description">
-        CHOOSE YOUR GRADE TO FIND YOUR SUBJECTS AND TEACHERS
+        CHOOSE A SUBJECT TO FIND ITS CLASSES AND TEACHERS
     </p>
 
     <div style="text-align:center;margin:18px auto 26px;">
@@ -1119,95 +1130,22 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
     </div>
 
 
-    <div class="grade-grid">
+    <div class="grade-grid" id="secondarySubjectGrid">
 
-        <div
-            class="grade-card"
-            onclick="selectGrade(6)">
-
-            <div class="grade-number">
-                06
-            </div>
-
-            <p>
-                GRADE 6
-            </p>
-
+        <div class="grade-card subject-home-card" onclick="selectSecondarySubject('Science','🧪')">
+            <div class="grade-number">🧪</div><p>SCIENCE</p>
         </div>
-
-
-        <div
-            class="grade-card"
-            onclick="selectGrade(7)">
-
-            <div class="grade-number">
-                07
-            </div>
-
-            <p>
-                GRADE 7
-            </p>
-
+        <div class="grade-card subject-home-card" onclick="selectSecondarySubject('Mathematics','📐')">
+            <div class="grade-number">📐</div><p>MATHEMATICS</p>
         </div>
-
-
-        <div
-            class="grade-card"
-            onclick="selectGrade(8)">
-
-            <div class="grade-number">
-                08
-            </div>
-
-            <p>
-                GRADE 8
-            </p>
-
+        <div class="grade-card subject-home-card" onclick="selectSecondarySubject('English','📖')">
+            <div class="grade-number">📖</div><p>ENGLISH</p>
         </div>
-
-
-        <div
-            class="grade-card"
-            onclick="selectGrade(9)">
-
-            <div class="grade-number">
-                09
-            </div>
-
-            <p>
-                GRADE 9
-            </p>
-
+        <div class="grade-card subject-home-card" onclick="selectSecondarySubject('Sinhala','📚')">
+            <div class="grade-number">📚</div><p>SINHALA</p>
         </div>
-
-
-        <div
-            class="grade-card"
-            onclick="selectGrade(10)">
-
-            <div class="grade-number">
-                10
-            </div>
-
-            <p>
-                GRADE 10
-            </p>
-
-        </div>
-
-
-        <div
-            class="grade-card"
-            onclick="selectGrade(11)">
-
-            <div class="grade-number">
-                11
-            </div>
-
-            <p>
-                GRADE 11
-            </p>
-
+        <div class="grade-card subject-home-card" onclick="selectSecondarySubject('Tamil','🔤')">
+            <div class="grade-number">🔤</div><p>TAMIL</p>
         </div>
 
     </div>
@@ -1228,7 +1166,17 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
         </div>
 
 
-        <div class="subject-grid">
+        <p id="secondaryGradePrompt" class="description" style="margin:0 0 22px;">CHOOSE YOUR GRADE</p>
+        <div class="grade-grid grade-picker-grid" id="secondaryGradeGrid">
+            <div class="grade-card" data-grade="6" onclick="selectGrade(6)"><div class="grade-number">06</div><p>GRADE 6</p></div>
+            <div class="grade-card" data-grade="7" onclick="selectGrade(7)"><div class="grade-number">07</div><p>GRADE 7</p></div>
+            <div class="grade-card" data-grade="8" onclick="selectGrade(8)"><div class="grade-number">08</div><p>GRADE 8</p></div>
+            <div class="grade-card" data-grade="9" onclick="selectGrade(9)"><div class="grade-number">09</div><p>GRADE 9</p></div>
+            <div class="grade-card" data-grade="10" onclick="selectGrade(10)"><div class="grade-number">10</div><p>GRADE 10</p></div>
+            <div class="grade-card" data-grade="11" onclick="selectGrade(11)"><div class="grade-number">11</div><p>GRADE 11</p></div>
+        </div>
+
+        <div class="subject-grid" style="display:none">
 
             <div
                 class="subject-card"
@@ -1711,7 +1659,7 @@ const ADMIN_EMAIL="nethmirasanithu18@gmail.com";
 const particles=
 document.getElementById("particles");
 
-for(let i=0;i<44;i++){
+for(let i=0;i<75;i++){
 
     const p=
     document.createElement("div");
@@ -2487,44 +2435,34 @@ window.closePrimary=()=>{
 /* ================================================= */
 
 let currentGrade=6;
+let currentSecondarySubject="";
+let currentSecondaryIcon="📘";
 
+window.selectSecondarySubject=(subject,icon)=>{
+    currentSecondarySubject=subject;
+    currentSecondaryIcon=icon||"📘";
+    const area=document.getElementById("subjectArea");
+    document.getElementById("selectedGrade").innerText=(subject+" • SELECT GRADE").toUpperCase();
+    document.getElementById("secondaryGradePrompt").textContent="CHOOSE A GRADE FOR "+subject.toUpperCase();
+    document.getElementById("secondaryGradeGrid").style.display="grid";
+    document.getElementById("teacherList").classList.remove("active");
+    document.getElementById("teacherDetails").classList.remove("active");
+    area.classList.add("active");
+    area.scrollIntoView({behavior:"smooth",block:"start"});
+};
 
 window.selectGrade=grade=>{
-
     currentGrade=grade;
-
-
-    document.getElementById(
-        "selectedGrade"
-    ).innerText=
-        String(grade).toUpperCase();
-
-
-    document.getElementById(
-        "subjectArea"
-    ).classList.add("active");
-
-
-    document.getElementById(
-        "teacherList"
-    ).classList.remove("active");
-
-
-    document.getElementById(
-        "teacherDetails"
-    ).classList.remove("active");
-
-
-    document.getElementById(
-        "subjectArea"
-    ).scrollIntoView({
-
-        behavior:"smooth",
-
-        block:"start"
-
-    });
-
+    document.getElementById("selectedGrade").innerText=(currentSecondarySubject?currentSecondarySubject+" • ":"")+"GRADE "+String(grade);
+    document.getElementById("teacherList").classList.remove("active");
+    document.getElementById("teacherDetails").classList.remove("active");
+    if(currentSecondarySubject){
+        document.getElementById("secondaryGradeGrid").style.display="none";
+        window.showTeachers(currentSecondarySubject,currentSecondaryIcon);
+    }else{
+        document.getElementById("subjectArea").classList.add("active");
+        document.getElementById("subjectArea").scrollIntoView({behavior:"smooth",block:"start"});
+    }
 };
 
 
@@ -3055,19 +2993,19 @@ const sipdulaDocKey = value => encodeURIComponent(String(value).trim());
 const sipdulaIcons = {Science:"🧪", Mathematics:"📐", English:"📖", Sinhala:"📚", Tamil:"🔤"};
 
 function sipdulaEnsureSubject(subject) {
-  const grid = document.querySelector("#subjectArea .subject-grid");
-  if (!grid || !subject || [...grid.querySelectorAll(".subject-card h3")].some(h => h.textContent.trim().toLowerCase() === subject.toLowerCase())) return;
+  const grid = document.getElementById("secondarySubjectGrid");
+  if (!grid || !subject || [...grid.querySelectorAll(".subject-home-card p")].some(p => p.textContent.trim().toLowerCase() === subject.toLowerCase())) return;
   const icon = sipdulaIcons[subject] || "📘";
   const card = document.createElement("div");
-  card.className = "subject-card";
-  card.innerHTML = '<div class="subject-icon"></div><h3></h3>';
-  card.querySelector(".subject-icon").textContent = icon;
-  card.querySelector("h3").textContent = subject;
-  card.addEventListener("click", () => window.showTeachers(subject, icon));
+  card.className = "grade-card subject-home-card";
+  card.innerHTML = '<div class="grade-number"></div><p></p>';
+  card.querySelector(".grade-number").textContent = icon;
+  card.querySelector("p").textContent = subject.toUpperCase();
+  card.addEventListener("click", () => window.selectSecondarySubject(subject, icon));
   grid.appendChild(card);
 }
 function sipdulaEnsureGrade(gradeKey, label) {
-  const grid = document.querySelector(".grade-grid");
+  const grid = document.getElementById("secondaryGradeGrid");
   if (!grid || [...grid.querySelectorAll(".grade-card")].some(c => String(c.dataset.grade) === String(gradeKey))) return;
   const card = document.createElement("div");
   card.className = "grade-card";
