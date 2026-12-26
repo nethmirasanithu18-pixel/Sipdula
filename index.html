@@ -32,33 +32,36 @@
 html{scroll-behavior:smooth}
 
 body{
-    background:#020308;
+    background:#000;
     color:white;
     font-family:Inter,"Noto Sans Sinhala",Arial,sans-serif;
     overflow-x:hidden
 }
 
-/* ===== LIVE BACKGROUND ===== */
+/* ===== PARTICLES BACKGROUND (from reference file) ===== */
 
-body::before{
-    content:"";position:fixed;inset:0;z-index:-2;
-    background:
-    radial-gradient(circle at 50% 10%,#123d68 0%,transparent 35%),
-    radial-gradient(circle at 20% 80%,#071d35 0%,transparent 30%),
-    #020308
+#particles{
+    position:fixed;
+    inset:0;
+    z-index:-1;
+    overflow:hidden;
+    pointer-events:none
 }
 
-#particles{position:fixed;inset:0;z-index:-1;pointer-events:none}
-
 .particle{
-    position:absolute;width:3px;height:3px;background:#55baff;
-    border-radius:50%;box-shadow:0 0 12px #55baff;
+    position:absolute;
+    width:3px;
+    height:3px;
+    background:#5eb5ff;
+    border-radius:50%;
+    box-shadow:0 0 12px #5eb5ff;
     animation:float linear infinite
 }
 
 @keyframes float{
-    from{transform:translateY(105vh);opacity:0}
-    20%{opacity:1}80%{opacity:1}
+    from{transform:translateY(110vh);opacity:0}
+    20%{opacity:1}
+    80%{opacity:1}
     to{transform:translateY(-10vh);opacity:0}
 }
 
@@ -711,20 +714,6 @@ footer p{
     margin-top:12px
 }
 
-/* ===== GALAXY ===== */
-
-#galaxyCanvas{
-    position:fixed;
-    inset:0;
-    width:100%;
-    height:100%;
-    z-index:-1;
-    background:#01020a;
-    pointer-events:none
-}
-
-body{isolation:isolate;background:transparent!important}
-
 /* ===== MOBILE ===== */
 
 @media(max-width:650px){
@@ -915,8 +904,6 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
 </head>
 
 <body>
-
-<canvas id="galaxyCanvas"></canvas>
 
 <div id="particles"></div>
 
@@ -1725,6 +1712,9 @@ for(let i=0;i<100;i++){
 
     p.style.animationDelay=
         Math.random()*10+"s";
+
+    p.style.opacity=
+        Math.random();
 
     particles.appendChild(p);
 }
@@ -3487,77 +3477,6 @@ window.saveNewGradeClass = async () => {
 };
 
 
-</script>
-
-
-<!-- ================================================= -->
-<!-- AURORA LIVE WALLPAPER -->
-<!-- ================================================= -->
-<script>
-(()=>{
- const c=document.getElementById("galaxyCanvas"),x=c.getContext("2d");
- let w,h,dpr,stars=[],dust=[],t=0;
- const rnd=(a,b)=>Math.random()*(b-a)+a;
- function resize(){
-   dpr=Math.min(devicePixelRatio||1,2); w=innerWidth; h=innerHeight;
-   c.width=w*dpr;c.height=h*dpr;c.style.width=w+"px";c.style.height=h+"px";
-   x.setTransform(dpr,0,0,dpr,0,0);
-   stars=Array.from({length:Math.min(240,Math.floor(w*h/6500))},()=>({
-     x:rnd(0,w),y:rnd(0,h),r:rnd(.45,1.7),p:rnd(0,Math.PI*2),s:rnd(.15,.55)
-   }));
-   dust=Array.from({length:Math.min(100,Math.floor(w*h/15000))},()=>({
-     a:rnd(0,Math.PI*2),rad:rnd(60,Math.max(w,h)*.55),size:rnd(1,3),speed:rnd(.00012,.00032)
-   }));
- }
- function draw(){
-   t++;
-   x.clearRect(0,0,w,h);
-   // Deep-space base
-   const bg=x.createLinearGradient(0,0,w,h);
-   bg.addColorStop(0,"#01030b");bg.addColorStop(.45,"#030819");bg.addColorStop(1,"#01020a");
-   x.fillStyle=bg;x.fillRect(0,0,w,h);
-
-   // Slow-moving galaxy clouds
-   const cx=w*.52,cy=h*.48;
-   for(let i=0;i<5;i++){
-     const gx=cx+Math.sin(t*.00035+i)*w*.16;
-     const gy=cy+Math.cos(t*.00028+i*1.7)*h*.13;
-     const r=Math.max(w,h)*(.18+i*.055);
-     const g=x.createRadialGradient(gx,gy,0,gx,gy,r);
-     g.addColorStop(0,`rgba(${20+i*8},${95+i*12},${190+i*10},.055)`);
-     g.addColorStop(.45,"rgba(50,40,180,.035)");
-     g.addColorStop(1,"rgba(0,0,0,0)");
-     x.fillStyle=g;x.beginPath();x.arc(gx,gy,r,0,Math.PI*2);x.fill();
-   }
-
-   // Stars
-   for(const s of stars){
-     const tw=.35+.65*(.5+.5*Math.sin(t*s.s*.08+s.p));
-     x.globalAlpha=tw;
-     x.fillStyle="#dff7ff";
-     x.beginPath();x.arc(s.x,s.y,s.r,0,Math.PI*2);x.fill();
-   }
-   x.globalAlpha=1;
-
-   // Rotating dust / galaxy spiral
-   x.save();x.translate(cx,cy);x.rotate(t*.00008);
-   for(const p of dust){
-     const a=p.a+t*p.speed, rr=p.rad;
-     const px=Math.cos(a)*rr,py=Math.sin(a)*rr*.42;
-     x.globalAlpha=.18*(1-rr/(Math.max(w,h)*.65));
-     x.fillStyle="#62d9ff";
-     x.beginPath();x.arc(px,py,p.size,0,Math.PI*2);x.fill();
-   }
-   x.restore();x.globalAlpha=1;
-
-   // Occasional shooting stars
-   if(t%330===0 || t%517===0){
-     stars.push({x:rnd(w*.7,w),y:rnd(0,h*.45),r:1.5,p:0,s:0});
-   }
-   requestAnimationFrame(draw);
- }
- addEventListener("resize",resize);resize();draw();
-})();
 </script>
 
 
