@@ -2857,6 +2857,8 @@ window.sipdulaChooseTeacher=async()=>{
     const response=await fetch(SIPDULA_TEACHER_VERIFY_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,idToken})});
     const result=await response.json();
     if(!response.ok||!result.valid){message.textContent=result.error||"Teacher verification code is incorrect.";return;}
+    await setDoc(doc(db,"users",user.uid),{uid:user.uid,email:user.email,displayName:user.displayName||"SIPDULA User",photoURL:user.photoURL||"",role:"teacher_pending",status:"pending",createdAt:serverTimestamp(),updatedAt:serverTimestamp()},{merge:true});
+    await setDoc(doc(db,"teacherRequests",user.uid),{uid:user.uid,email:user.email,displayName:user.displayName||"SIPDULA User",photoURL:user.photoURL||"",status:"pending",createdAt:serverTimestamp()},{merge:true});
     message.textContent="Request sent. Your Teacher account will activate after Owner Approval.";
     setTimeout(async()=>{sipdulaHide("sipdulaRoleModal");await sipdulaOpenAccount();},900);
   }catch(e){console.error(e);message.textContent="Verification service error. Please check Worker URL and internet connection.";}
@@ -2894,7 +2896,7 @@ window.sipdulaOpenOwner=async()=>{
     let count=0;reqs.forEach(r=>{const d=r.data();if(d.status==="pending"){count++;const row=document.createElement("div");row.className="account-user";const info=document.createElement("div");info.innerHTML=`<b>${(d.displayName||"Teacher").replace(/[<>]/g,"")}</b><small>${(d.email||"").replace(/[<>]/g,"")}</small>`;const buttons=document.createElement("div");buttons.style.display="flex";buttons.style.gap="6px";const btn=document.createElement("button");btn.textContent="APPROVE";btn.onclick=()=>sipdulaApproveTeacher(r.id);const reject=document.createElement("button");reject.className="secondary";reject.textContent="REJECT";reject.onclick=()=>sipdulaRejectTeacher(r.id);buttons.append(btn,reject);row.append(info,buttons);pending.append(row);}});
     if(!count)pending.textContent="No pending teacher requests.";
     const all=await getDocs(collection(db,"users"));users.innerHTML="";
-    all.forEach(r=>{const d=r.data();const row=document.createElement("div");row.className="account-user";const info=document.createElement("div");const created=d.createdAt?.toDate?d.createdAt.toDate().toLocaleDateString():"Date unavailable";const photo=d.photoURL||"";info.innerHTML=`${photo?`<img src="${photo}" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">`:""}<b>${(d.displayName||"User").replace(/[<>]/g,"")}</b><small>${(d.email||"").replace(/[<>]/g,"")} · ${d.role||"unknown"} · ${d.status||"unknown"} · Joined: ${created}</small>`;const btn=document.createElement("button");btn.className="secondary";btn.textContent=d.status==="disabled"?"ENABLE":"DISABLE";btn.disabled=d.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;btn.onclick=()=>sipdulaToggleUser(r.id,d.status);row.append(info,btn);users.append(row);});
+    all.forEach(r=>{const d=r.data();const row=document.createElement("div");row.className="account-user";const info=document.createElement("div");const created=d.createdAt?.toDate?d.createdAt.toDate().toLocaleDateString():"Date unavailable";const photo=d.photoURL||"";info.innerHTML=`${photo?`<img src="${photo}" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">`:""}<b>${(d.displayName||"User").replace(/[<>]/g,"")}</b><small>${(d.email||"").replace(/[<>]/g,"")} · ${d.role||"unknown"} · ${d.status||"unknown"} · Joined: ${created}</small>`;const controls=document.createElement("div");controls.style.display="flex";controls.style.flexWrap="wrap";controls.style.gap="6px";const roleSelect=document.createElement("select");roleSelect.innerHTML='<option value="student">Student</option><option value="teacher">Teacher</option><option value="teacher_pending">Teacher Applicant</option><option value="owner">Owner</option>';roleSelect.value=d.role||"student";roleSelect.disabled=d.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;roleSelect.onchange=()=>sipdulaSetUserRole(r.id,roleSelect.value);const btn=document.createElement("button");btn.className="secondary";btn.textContent=d.status==="disabled"?"ENABLE":"DISABLE";btn.disabled=d.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;btn.onclick=()=>sipdulaToggleUser(r.id,d.status);controls.append(roleSelect,btn);row.append(info,controls);users.append(row);});
   }catch(e){console.error(e);pending.textContent="Could not load requests. Check Firestore rules.";users.textContent="Could not load users.";}
 };
 window.sipdulaApproveTeacher=async uid=>{
@@ -2904,6 +2906,13 @@ window.sipdulaApproveTeacher=async uid=>{
 window.sipdulaRejectTeacher=async uid=>{
   try{await updateDoc(doc(db,"teacherRequests",uid),{status:"rejected",rejectedAt:serverTimestamp()});await updateDoc(doc(db,"users",uid),{role:"student",status:"active",updatedAt:serverTimestamp()});await sipdulaOpenOwner();}
   catch(e){alert("Could not reject request: "+e.message);}
+};
+window.sipdulaSetUserRole=async(uid,role)=>{
+  if(auth.currentUser?.email?.toLowerCase()!==SIPDULA_OWNER_EMAIL){alert("Owner access only.");return;}
+  if(!["student","teacher","teacher_pending","owner"].includes(role)){alert("Invalid role.");return;}
+  if(role==="owner"&&!confirm("Give this account Owner permissions? Only do this for a trusted account."))return;
+  try{await updateDoc(doc(db,"users",uid),{role,status:role==="teacher_pending"?"pending":"active",roleUpdatedAt:serverTimestamp(),roleUpdatedBy:auth.currentUser.email});await sipdulaOpenOwner();}
+  catch(e){alert("Could not change role: "+e.message);}
 };
 window.sipdulaToggleUser=async(uid,status)=>{
   try{await updateDoc(doc(db,"users",uid),{status:status==="disabled"?"active":"disabled",updatedAt:serverTimestamp()});await sipdulaOpenOwner();}
