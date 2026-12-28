@@ -3312,8 +3312,25 @@ onAuthStateChanged(auth, user => {
   if (signInButton) signInButton.textContent = label;
   if (mobileSignInButton) mobileSignInButton.textContent = label;
 });
-window.openSipdulaSettings = () => {
-  if (!auth.currentUser) { window.openLogin(); return; }
+window.sipdulaCanManage = async () => {
+  const user = auth.currentUser;
+  if (!user) { window.openLogin(); return false; }
+  if (user.email?.toLowerCase() === SIPDULA_OWNER_EMAIL) return true;
+  try {
+    const profile = await getDoc(doc(db, "users", user.uid));
+    if (!profile.exists()) return false;
+    const data = profile.data();
+    return data.status === "active" && data.role === "teacher";
+  } catch (error) {
+    console.error("Permission check failed", error);
+    return false;
+  }
+};
+window.openSipdulaSettings = async () => {
+  if (!(await window.sipdulaCanManage())) {
+    alert("Settings access is only for the SIPDULA Owner and Owner-approved Teachers.");
+    return;
+  }
   document.getElementById("sipdulaSettingsPasswordBox").style.display = "none";
   document.getElementById("sipdulaSettingsMenu").style.display = "block";
   document.getElementById("sipdulaSettingsModal").style.display = "flex";
@@ -3322,8 +3339,11 @@ window.openSipdulaSettings = () => {
 window.unlockSipdulaSettings = () => window.openSipdulaSettings();
 window.lockSipdulaSettings = async () => { await signOut(auth); window.closeSipdulaSettings(); };
 window.closeSipdulaSettings = () => { document.getElementById("sipdulaSettingsModal").style.display = "none"; };
-window.launchSipdulaSetting = which => {
-  if (!auth.currentUser) { window.openLogin(); return; }
+window.launchSipdulaSetting = async which => {
+  if (!(await window.sipdulaCanManage())) {
+    alert("You do not have permission to edit SIPDULA.");
+    return;
+  }
   window.closeSipdulaSettings();
   if (which === "grades") window.editSipdulaClassTime();
   else if (which === "primary") window.editSipdulaPrimaryClassTime();
