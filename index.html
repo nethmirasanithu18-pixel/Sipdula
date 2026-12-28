@@ -2857,11 +2857,12 @@ window.sipdulaChooseTeacher=async()=>{
     const response=await fetch(SIPDULA_TEACHER_VERIFY_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,idToken})});
     const result=await response.json();
     if(!response.ok||!result.valid){message.textContent=result.error||"Teacher verification code is incorrect.";return;}
-    await setDoc(doc(db,"users",user.uid),{uid:user.uid,email:user.email,displayName:user.displayName||"SIPDULA User",photoURL:user.photoURL||"",role:"teacher_pending",status:"pending",createdAt:serverTimestamp(),updatedAt:serverTimestamp()},{merge:true});
-    await setDoc(doc(db,"teacherRequests",user.uid),{uid:user.uid,email:user.email,displayName:user.displayName||"SIPDULA User",photoURL:user.photoURL||"",status:"pending",createdAt:serverTimestamp()},{merge:true});
+    // The Cloudflare Worker has already created both Firestore documents
+    // using its service account. Do not write them again from the browser:
+    // client-side rules correctly deny updates to teacherRequests.
     message.textContent="Request sent. Your Teacher account will activate after Owner Approval.";
     setTimeout(async()=>{sipdulaHide("sipdulaRoleModal");await sipdulaOpenAccount();},900);
-  }catch(e){console.error(e);message.textContent="Verification service error. Please check Worker URL and internet connection.";}
+  }catch(e){console.error("Teacher request failed:",e);message.textContent="Teacher request failed: "+(e?.message||"Check Worker configuration and Firestore.");}
 };
 window.sipdulaCancelRole=async()=>{sipdulaHide("sipdulaRoleModal");if(auth.currentUser)await signOut(auth);};
 window.sipdulaCloseAccount=()=>sipdulaHide("sipdulaAccountModal");
