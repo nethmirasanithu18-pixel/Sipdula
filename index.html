@@ -100,6 +100,26 @@ nav a:hover{
     color:#55baff
 }
 
+.sipdula-signin-nav,.sipdula-signin-mobile{
+    border:1px solid #55baff;
+    background:linear-gradient(135deg,rgba(30,130,220,.22),rgba(20,65,130,.12));
+    color:#fff;
+    border-radius:7px;
+    padding:10px 18px;
+    font:800 11px Inter,Arial,sans-serif;
+    letter-spacing:2px;
+    cursor:pointer;
+    white-space:nowrap;
+    box-shadow:0 0 16px rgba(45,155,255,.16);
+    transition:.25s
+}
+.sipdula-signin-nav:hover,.sipdula-signin-mobile:hover{
+    background:#167ac7;
+    box-shadow:0 0 22px rgba(45,155,255,.4);
+    transform:translateY(-1px)
+}
+.sipdula-signin-mobile{display:none}
+
 /* ===== HERO ===== */
 
 .hero{
@@ -796,6 +816,22 @@ body{isolation:isolate;background:#000000!important}
 #sipdulaPostModal .post-actions{display:flex;gap:10px;margin-top:16px}
 #sipdulaPostModal button{flex:1;padding:12px;border:1px solid #668bff;border-radius:9px;background:#173d77;color:white;font-weight:700;cursor:pointer}
 #sipdulaPostMessage{min-height:22px;color:#9ed0ff;font-size:13px}
+
+/* ===== GOOGLE ACCOUNT SYSTEM ===== */
+.account-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);backdrop-filter:blur(10px);z-index:10020;align-items:center;justify-content:center;padding:18px}
+.account-card{width:min(520px,100%);max-height:88vh;overflow:auto;background:#071426;border:1px solid rgba(75,170,255,.45);border-radius:18px;padding:25px;box-shadow:0 20px 70px #000}
+.account-card h2{color:#9bd5ff;margin-bottom:12px}
+.account-card p{color:#d2deed;line-height:1.6;margin:8px 0}
+.account-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.account-actions button,.account-user button{border:0;border-radius:9px;padding:11px 15px;font-weight:700;cursor:pointer;background:#147bd1;color:white}
+.account-actions .secondary,.account-user .secondary{background:#26394e}
+.account-actions .teacher{background:#147b67}
+.account-user{border:1px solid #29445f;border-radius:10px;padding:12px;margin:10px 0;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.account-user small{display:block;color:#9fb4cb;margin-top:4px}
+.account-status{padding:9px 12px;border-radius:8px;background:#102b43;color:#b8e3ff;margin-top:12px}
+.google-signin{width:100%;padding:12px;border:1px solid #6e91b8;border-radius:9px;background:#fff;color:#202124;font-weight:700;cursor:pointer;margin-top:8px}
+@media(max-width:600px){.account-card{padding:18px}.account-user{align-items:flex-start}}
+
 </style>
 
 <style>
@@ -918,6 +954,8 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
 .mobile-nav-menu.open{display:flex}
 @media(max-width:650px){.mobile-menu-toggle{display:flex!important}.mobile-nav-menu.open{display:flex!important}}
 @media(min-width:651px){.mobile-nav-menu{display:none!important}}
+@media(max-width:1050px){nav{padding:0 4%}.nav-links a{margin-left:12px;font-size:10px}.sipdula-signin-nav{padding:9px 12px}}
+@media(max-width:650px){.sipdula-signin-nav{display:none}.sipdula-signin-mobile{display:block;width:100%;margin-top:8px}.nav-links{display:none}}
 
 </style>
 </head>
@@ -948,6 +986,8 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
         <button type="button" class="sipdula-settings-nav" onclick="openSipdulaSettings()">⚙ SETTINGS</button>
     </div>
 
+    <button type="button" class="sipdula-signin-nav" onclick="sipdulaOpenAccountOrLogin()" aria-label="Sign in to SIPDULA">SIGN IN</button>
+
     <button class="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" onclick="toggleMobileMenu()">⋮</button>
     <div class="mobile-nav-menu" id="mobileNavMenu">
         <a href="#home" onclick="closeMobileMenu()">HOME</a>
@@ -957,6 +997,7 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
         <a href="#contact" onclick="closeMobileMenu()">CONTACT</a>
         <a href="#future" onclick="closeMobileMenu()">FUTURE</a>
         <button type="button" class="sipdula-settings-nav" onclick="closeMobileMenu();openSipdulaSettings()">⚙ SETTINGS</button>
+        <button type="button" class="sipdula-signin-mobile" onclick="closeMobileMenu();sipdulaOpenAccountOrLogin()">SIGN IN</button>
     </div>
 
 </nav>
@@ -1536,8 +1577,15 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
     <div class="login-box">
 
         <h2>
-            ADMIN / STAFF LOGIN
+            SIPDULA SIGN IN
         </h2>
+
+        <div class="login-help" style="color:#9aaec5;font-size:12px;line-height:1.6;margin:-8px 0 16px">
+            Sign in with your authorized SIPDULA account to manage website settings.
+        </div>
+
+        <button class="google-signin" type="button" onclick="sipdulaGoogleSignIn()">Continue with Google</button>
+        <div style="text-align:center;color:#8195aa;font-size:12px;margin:10px 0">— or use existing admin email login —</div>
 
         <input
             id="loginEmail"
@@ -1572,6 +1620,26 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
 </div>
 
 
+<!-- SIPDULA GOOGLE ACCOUNT / ROLE / OWNER DASHBOARD -->
+<div class="account-modal" id="sipdulaRoleModal"><div class="account-card">
+  <h2>Welcome to SIPDULA</h2><p>Choose how you use SIPDULA.</p>
+  <div class="account-actions"><button onclick="sipdulaChooseStudent()">I am a Student</button><button class="teacher" onclick="sipdulaChooseTeacher()">I am a Teacher</button></div>
+  <p id="sipdulaRoleMessage" class="account-status"></p>
+  <div class="account-actions"><button class="secondary" onclick="sipdulaCancelRole()">CANCEL</button></div>
+</div></div>
+<div class="account-modal" id="sipdulaAccountModal"><div class="account-card">
+  <h2>My SIPDULA Account</h2><div id="sipdulaAccountInfo"></div>
+  <div class="account-actions" id="sipdulaAccountActions"></div>
+  <p id="sipdulaAccountMessage" class="account-status"></p>
+  <div class="account-actions"><button class="secondary" onclick="sipdulaCloseAccount()">CLOSE</button></div>
+</div></div>
+<div class="account-modal" id="sipdulaOwnerModal"><div class="account-card" style="width:min(760px,100%)">
+  <h2>SIPDULA Owner Dashboard</h2><p>Teacher requests and registered accounts.</p>
+  <h3 style="color:#9bd5ff;margin-top:18px">Pending Teacher Requests</h3><div id="sipdulaPendingTeachers">Loading…</div>
+  <h3 style="color:#9bd5ff;margin-top:18px">Registered Users</h3><div id="sipdulaRegisteredUsers">Loading…</div>
+  <div class="account-actions"><button class="secondary" onclick="sipdulaCloseOwner()">CLOSE</button></div>
+</div></div>
+
 <!-- ================================================= -->
 <!-- FIREBASE -->
 <!-- ================================================= -->
@@ -1597,7 +1665,8 @@ import {
     setDoc,
     deleteDoc,
     getDocs,
-    getDoc
+    getDoc,
+    updateDoc
 }
 from
 "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
@@ -1609,6 +1678,8 @@ import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from
 import {
     getAuth,
     signInWithEmailAndPassword,
+    GoogleAuthProvider,
+    signInWithPopup,
     onAuthStateChanged,
     signOut
 }
@@ -2738,6 +2809,107 @@ window.closeNoticeEditor=()=>{
 /* LOGIN */
 /* ================================================= */
 
+// ===== SIPDULA GOOGLE STUDENT / TEACHER / OWNER ACCOUNTS =====
+const SIPDULA_OWNER_EMAIL = "nethmirasanithu18@gmail.com";
+// Deploy the included Cloudflare Worker and paste its /verify URL here.
+const SIPDULA_TEACHER_VERIFY_URL = "https://sipdula-teacher-verify.nethmirasanithu18.workers.dev/verify";
+const sipdulaGoogleProvider = new GoogleAuthProvider();
+let sipdulaCurrentProfile = null;
+const sipdulaById = id => document.getElementById(id);
+const sipdulaShow = id => { const el=sipdulaById(id); if(el) el.style.display="flex"; };
+const sipdulaHide = id => { const el=sipdulaById(id); if(el) el.style.display="none"; };
+window.sipdulaOpenAccountOrLogin = async () => { if(auth.currentUser) await sipdulaOpenAccount(); else window.openLogin(); };
+window.sipdulaGoogleSignIn = async () => {
+  const msg=sipdulaById("loginMessage");
+  try {
+    const result=await signInWithPopup(auth,sipdulaGoogleProvider);
+    const user=result.user;
+    window.closeLogin();
+    if(user.email?.toLowerCase()===SIPDULA_OWNER_EMAIL){
+      await setDoc(doc(db,"users",user.uid),{uid:user.uid,email:user.email,displayName:user.displayName||"SIPDULA Owner",photoURL:user.photoURL||"",role:"owner",status:"active",createdAt:serverTimestamp()},{merge:true});
+      await sipdulaOpenAccount(); return;
+    }
+    const profileSnap=await getDoc(doc(db,"users",user.uid));
+    if(!profileSnap.exists()) { sipdulaShow("sipdulaRoleModal"); sipdulaById("sipdulaRoleMessage").textContent="Select Student or Teacher to complete your account."; }
+    else await sipdulaOpenAccount();
+  } catch(e){
+    console.error("Google sign-in error",e);
+    if(msg) msg.textContent=(e.code||"Google sign-in failed")+": Check that Google provider is enabled in Firebase Authentication.";
+  }
+};
+async function sipdulaWriteBasicProfile(role,status="active"){
+  const user=auth.currentUser;if(!user) throw new Error("Sign in first.");
+  await setDoc(doc(db,"users",user.uid),{uid:user.uid,email:user.email,displayName:user.displayName||"SIPDULA User",photoURL:user.photoURL||"",role,status,createdAt:serverTimestamp(),updatedAt:serverTimestamp()},{merge:true});
+}
+window.sipdulaChooseStudent=async()=>{
+  try{await sipdulaWriteBasicProfile("student","active");sipdulaHide("sipdulaRoleModal");await sipdulaOpenAccount();}
+  catch(e){sipdulaById("sipdulaRoleMessage").textContent="Could not create account: "+e.message;}
+};
+window.sipdulaChooseTeacher=async()=>{
+  const message=sipdulaById("sipdulaRoleMessage");
+  const code=prompt("Enter the SIPDULA teacher verification code:");
+  if(!code)return;
+  if(SIPDULA_TEACHER_VERIFY_URL.includes("REPLACE-WITH-YOUR-WORKER")){message.textContent="Teacher verification is not configured yet. Deploy the included Cloudflare Worker and add its URL in this file.";return;}
+  try{
+    message.textContent="Verifying teacher code…";
+    const user=auth.currentUser;
+    const idToken=await user.getIdToken();
+    const response=await fetch(SIPDULA_TEACHER_VERIFY_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,idToken})});
+    const result=await response.json();
+    if(!response.ok||!result.valid){message.textContent=result.error||"Teacher verification code is incorrect.";return;}
+    message.textContent="Request sent. Your Teacher account will activate after Owner Approval.";
+    setTimeout(async()=>{sipdulaHide("sipdulaRoleModal");await sipdulaOpenAccount();},900);
+  }catch(e){console.error(e);message.textContent="Verification service error. Please check Worker URL and internet connection.";}
+};
+window.sipdulaCancelRole=async()=>{sipdulaHide("sipdulaRoleModal");if(auth.currentUser)await signOut(auth);};
+window.sipdulaCloseAccount=()=>sipdulaHide("sipdulaAccountModal");
+window.sipdulaCloseOwner=()=>sipdulaHide("sipdulaOwnerModal");
+window.sipdulaOpenAccount=async()=>{
+  const user=auth.currentUser;if(!user)return;
+  let snap=await getDoc(doc(db,"users",user.uid));
+  if(!snap.exists() && user.email?.toLowerCase()===SIPDULA_OWNER_EMAIL){
+    await setDoc(doc(db,"users",user.uid),{uid:user.uid,email:user.email,displayName:user.displayName||"SIPDULA Owner",photoURL:user.photoURL||"",role:"owner",status:"active",createdAt:serverTimestamp()},{merge:true});
+    snap=await getDoc(doc(db,"users",user.uid));
+  }
+  if(!snap.exists()){sipdulaShow("sipdulaRoleModal");return;}
+  const p=snap.data();sipdulaCurrentProfile=p;
+  const photo=p.photoURL||user.photoURL||"";
+  sipdulaById("sipdulaAccountInfo").innerHTML=`${photo?`<img src="${photo}" alt="Profile" style="width:58px;height:58px;border-radius:50%;object-fit:cover;margin-bottom:10px">`:""}<p><b>${(p.displayName||user.displayName||"SIPDULA User").replace(/[<>]/g,"")}</b></p><p>${(p.email||user.email||"").replace(/[<>]/g,"")}</p><div class="account-status">Role: ${p.role} · Status: ${p.status}</div>`;
+  const actions=sipdulaById("sipdulaAccountActions");actions.innerHTML="";
+  if(p.role==="owner") actions.innerHTML='<button onclick="sipdulaOpenOwner()">OWNER DASHBOARD</button><button onclick="openSipdulaSettings()">WEBSITE SETTINGS</button>';
+  else if(p.role==="teacher_pending") actions.innerHTML='<button disabled style="opacity:.65">WAITING FOR OWNER APPROVAL</button>';
+  else if(p.role==="teacher"&&p.status==="active") actions.innerHTML='<button onclick="openSipdulaSettings()">TEACHER SETTINGS</button>';
+  actions.innerHTML+='<button class="secondary" onclick="sipdulaGoogleSignOut()">SIGN OUT</button>';
+  sipdulaById("sipdulaAccountMessage").textContent=p.status==="disabled"?"This account has been disabled. Contact SIPDULA Owner.":"";
+  sipdulaShow("sipdulaAccountModal");
+};
+window.sipdulaGoogleSignOut=async()=>{await signOut(auth);sipdulaHide("sipdulaAccountModal");sipdulaHide("sipdulaOwnerModal");};
+window.sipdulaOpenOwner=async()=>{
+  if(auth.currentUser?.email?.toLowerCase()!==SIPDULA_OWNER_EMAIL){alert("Owner access only.");return;}
+  sipdulaHide("sipdulaAccountModal");sipdulaShow("sipdulaOwnerModal");
+  const pending=sipdulaById("sipdulaPendingTeachers"), users=sipdulaById("sipdulaRegisteredUsers");
+  pending.textContent="Loading…";users.textContent="Loading…";
+  try{
+    const reqs=await getDocs(collection(db,"teacherRequests"));pending.innerHTML="";
+    let count=0;reqs.forEach(r=>{const d=r.data();if(d.status==="pending"){count++;const row=document.createElement("div");row.className="account-user";const info=document.createElement("div");info.innerHTML=`<b>${(d.displayName||"Teacher").replace(/[<>]/g,"")}</b><small>${(d.email||"").replace(/[<>]/g,"")}</small>`;const buttons=document.createElement("div");buttons.style.display="flex";buttons.style.gap="6px";const btn=document.createElement("button");btn.textContent="APPROVE";btn.onclick=()=>sipdulaApproveTeacher(r.id);const reject=document.createElement("button");reject.className="secondary";reject.textContent="REJECT";reject.onclick=()=>sipdulaRejectTeacher(r.id);buttons.append(btn,reject);row.append(info,buttons);pending.append(row);}});
+    if(!count)pending.textContent="No pending teacher requests.";
+    const all=await getDocs(collection(db,"users"));users.innerHTML="";
+    all.forEach(r=>{const d=r.data();const row=document.createElement("div");row.className="account-user";const info=document.createElement("div");const created=d.createdAt?.toDate?d.createdAt.toDate().toLocaleDateString():"Date unavailable";const photo=d.photoURL||"";info.innerHTML=`${photo?`<img src="${photo}" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">`:""}<b>${(d.displayName||"User").replace(/[<>]/g,"")}</b><small>${(d.email||"").replace(/[<>]/g,"")} · ${d.role||"unknown"} · ${d.status||"unknown"} · Joined: ${created}</small>`;const btn=document.createElement("button");btn.className="secondary";btn.textContent=d.status==="disabled"?"ENABLE":"DISABLE";btn.disabled=d.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;btn.onclick=()=>sipdulaToggleUser(r.id,d.status);row.append(info,btn);users.append(row);});
+  }catch(e){console.error(e);pending.textContent="Could not load requests. Check Firestore rules.";users.textContent="Could not load users.";}
+};
+window.sipdulaApproveTeacher=async uid=>{
+  try{const req=await getDoc(doc(db,"teacherRequests",uid));if(!req.exists())throw new Error("Request not found");const d=req.data();await updateDoc(doc(db,"users",uid),{role:"teacher",status:"active",approvedAt:serverTimestamp(),approvedBy:auth.currentUser.email});await updateDoc(doc(db,"teacherRequests",uid),{status:"approved",approvedAt:serverTimestamp()});await sipdulaOpenOwner();}
+  catch(e){alert("Could not approve: "+e.message);}
+};
+window.sipdulaRejectTeacher=async uid=>{
+  try{await updateDoc(doc(db,"teacherRequests",uid),{status:"rejected",rejectedAt:serverTimestamp()});await updateDoc(doc(db,"users",uid),{role:"student",status:"active",updatedAt:serverTimestamp()});await sipdulaOpenOwner();}
+  catch(e){alert("Could not reject request: "+e.message);}
+};
+window.sipdulaToggleUser=async(uid,status)=>{
+  try{await updateDoc(doc(db,"users",uid),{status:status==="disabled"?"active":"disabled",updatedAt:serverTimestamp()});await sipdulaOpenOwner();}
+  catch(e){alert("Could not update account: "+e.message);}
+};
+
 window.openLogin=()=>{
 
     document.getElementById(
@@ -3133,6 +3305,13 @@ window.loginAdmin = async () => {
   }
 };
 window.logoutAdmin = async () => { await signOut(auth); window.closeSipdulaSettings(); };
+onAuthStateChanged(auth, user => {
+  const signInButton = document.querySelector('.sipdula-signin-nav');
+  const mobileSignInButton = document.querySelector('.sipdula-signin-mobile');
+  const label = user ? 'ACCOUNT' : 'SIGN IN';
+  if (signInButton) signInButton.textContent = label;
+  if (mobileSignInButton) mobileSignInButton.textContent = label;
+});
 window.openSipdulaSettings = () => {
   if (!auth.currentUser) { window.openLogin(); return; }
   document.getElementById("sipdulaSettingsPasswordBox").style.display = "none";
