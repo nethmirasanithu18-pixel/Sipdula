@@ -2813,6 +2813,7 @@ window.closeNoticeEditor=()=>{
 const SIPDULA_OWNER_EMAIL = "nethmirasanithu18@gmail.com";
 // Deploy the included Cloudflare Worker and paste its /verify URL here.
 const SIPDULA_TEACHER_VERIFY_URL = "https://sipdula-teacher-verify.nethmirasanithu18.workers.dev/verify";
+const SIPDULA_ID_URL = "https://sipdula-teacher-verify.nethmirasanithu18.workers.dev/ensure-id";
 const sipdulaGoogleProvider = new GoogleAuthProvider();
 let sipdulaCurrentProfile = null;
 const sipdulaById = id => document.getElementById(id);
@@ -2842,8 +2843,15 @@ async function sipdulaWriteBasicProfile(role,status="active"){
   await setDoc(doc(db,"users",user.uid),{uid:user.uid,email:user.email,displayName:user.displayName||"SIPDULA User",photoURL:user.photoURL||"",role,status,createdAt:serverTimestamp(),updatedAt:serverTimestamp()},{merge:true});
 }
 window.sipdulaChooseStudent=async()=>{
-  try{await sipdulaWriteBasicProfile("student","active");sipdulaHide("sipdulaRoleModal");await sipdulaOpenAccount();}
-  catch(e){sipdulaById("sipdulaRoleMessage").textContent="Could not create account: "+e.message;}
+  const message=sipdulaById("sipdulaRoleMessage");
+  try{
+    const user=auth.currentUser;if(!user)throw new Error("Please sign in again.");
+    message.textContent="Creating your Student ID…";
+    const response=await fetch(SIPDULA_ID_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:await user.getIdToken(),role:"student"})});
+    const result=await response.json();
+    if(!response.ok||!result.valid)throw new Error(result.error||"Could not create Student ID.");
+    sipdulaHide("sipdulaRoleModal");await sipdulaOpenAccount();
+  }catch(e){message.textContent="Could not create account: "+e.message;}
 };
 window.sipdulaChooseTeacher=async()=>{
   const message=sipdulaById("sipdulaRoleMessage");
@@ -2875,9 +2883,17 @@ window.sipdulaOpenAccount=async()=>{
     snap=await getDoc(doc(db,"users",user.uid));
   }
   if(!snap.exists()){sipdulaShow("sipdulaRoleModal");return;}
-  const p=snap.data();sipdulaCurrentProfile=p;
+  let p=snap.data();
+  if(p.role!=="owner"&&!p.sipdulaId){
+    try{
+      const response=await fetch(SIPDULA_ID_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:await user.getIdToken()})});
+      const result=await response.json();
+      if(response.ok&&result.valid){snap=await getDoc(doc(db,"users",user.uid));p=snap.data();}
+    }catch(e){console.warn("Could not retrieve SIPDULA ID",e);}
+  }
+  sipdulaCurrentProfile=p;
   const photo=p.photoURL||user.photoURL||"";
-  sipdulaById("sipdulaAccountInfo").innerHTML=`${photo?`<img src="${photo}" alt="Profile" style="width:58px;height:58px;border-radius:50%;object-fit:cover;margin-bottom:10px">`:""}<p><b>${(p.displayName||user.displayName||"SIPDULA User").replace(/[<>]/g,"")}</b></p><p>${(p.email||user.email||"").replace(/[<>]/g,"")}</p><div class="account-status">Role: ${p.role} · Status: ${p.status}</div>`;
+  sipdulaById("sipdulaAccountInfo").innerHTML=`${photo?`<img src="${photo}" alt="Profile" style="width:58px;height:58px;border-radius:50%;object-fit:cover;margin-bottom:10px">`:""}<p><b>${(p.displayName||user.displayName||"SIPDULA User").replace(/[<>]/g,"")}</b></p><p>${(p.email||user.email||"").replace(/[<>]/g,"")}</p><div class="account-status">SIPDULA ID: <b>${p.sipdulaId||"Assigning…"}</b><br>Role: ${p.role} · Status: ${p.status}</div>`;
   const actions=sipdulaById("sipdulaAccountActions");actions.innerHTML="";
   if(p.role==="owner") actions.innerHTML='<button onclick="sipdulaOpenOwner()">OWNER DASHBOARD</button><button onclick="openSipdulaSettings()">WEBSITE SETTINGS</button>';
   else if(p.role==="teacher_pending") actions.innerHTML='<button disabled style="opacity:.65">WAITING FOR OWNER APPROVAL</button>';
@@ -2897,7 +2913,7 @@ window.sipdulaOpenOwner=async()=>{
     let count=0;reqs.forEach(r=>{const d=r.data();if(d.status==="pending"){count++;const row=document.createElement("div");row.className="account-user";const info=document.createElement("div");info.innerHTML=`<b>${(d.displayName||"Teacher").replace(/[<>]/g,"")}</b><small>${(d.email||"").replace(/[<>]/g,"")}</small>`;const buttons=document.createElement("div");buttons.style.display="flex";buttons.style.gap="6px";const btn=document.createElement("button");btn.textContent="APPROVE";btn.onclick=()=>sipdulaApproveTeacher(r.id);const reject=document.createElement("button");reject.className="secondary";reject.textContent="REJECT";reject.onclick=()=>sipdulaRejectTeacher(r.id);buttons.append(btn,reject);row.append(info,buttons);pending.append(row);}});
     if(!count)pending.textContent="No pending teacher requests.";
     const all=await getDocs(collection(db,"users"));users.innerHTML="";
-    all.forEach(r=>{const d=r.data();const row=document.createElement("div");row.className="account-user";const info=document.createElement("div");const created=d.createdAt?.toDate?d.createdAt.toDate().toLocaleDateString():"Date unavailable";const photo=d.photoURL||"";info.innerHTML=`${photo?`<img src="${photo}" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">`:""}<b>${(d.displayName||"User").replace(/[<>]/g,"")}</b><small>${(d.email||"").replace(/[<>]/g,"")} · ${d.role||"unknown"} · ${d.status||"unknown"} · Joined: ${created}</small>`;const controls=document.createElement("div");controls.style.display="flex";controls.style.flexWrap="wrap";controls.style.gap="6px";const roleSelect=document.createElement("select");roleSelect.innerHTML='<option value="student">Student</option><option value="teacher">Teacher</option><option value="teacher_pending">Teacher Applicant</option><option value="owner">Owner</option>';roleSelect.value=d.role||"student";roleSelect.disabled=d.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;roleSelect.onchange=()=>sipdulaSetUserRole(r.id,roleSelect.value);const btn=document.createElement("button");btn.className="secondary";btn.textContent=d.status==="disabled"?"ENABLE":"DISABLE";btn.disabled=d.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;btn.onclick=()=>sipdulaToggleUser(r.id,d.status);controls.append(roleSelect,btn);row.append(info,controls);users.append(row);});
+    all.forEach(r=>{const d=r.data();const row=document.createElement("div");row.className="account-user";const info=document.createElement("div");const created=d.createdAt?.toDate?d.createdAt.toDate().toLocaleDateString():"Date unavailable";const photo=d.photoURL||"";info.innerHTML=`${photo?`<img src="${photo}" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">`:""}<b>${(d.displayName||"User").replace(/[<>]/g,"")}</b><small>${(d.email||"").replace(/[<>]/g,"")} · ID: ${d.sipdulaId||"Not assigned"} · ${d.role||"unknown"} · ${d.status||"unknown"} · Joined: ${created}</small>`;const controls=document.createElement("div");controls.style.display="flex";controls.style.flexWrap="wrap";controls.style.gap="6px";const roleSelect=document.createElement("select");roleSelect.innerHTML='<option value="student">Student</option><option value="teacher">Teacher</option><option value="teacher_pending">Teacher Applicant</option><option value="owner">Owner</option>';roleSelect.value=d.role||"student";roleSelect.disabled=d.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;roleSelect.onchange=()=>sipdulaSetUserRole(r.id,roleSelect.value);const btn=document.createElement("button");btn.className="secondary";btn.textContent=d.status==="disabled"?"ENABLE":"DISABLE";btn.disabled=d.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;btn.onclick=()=>sipdulaToggleUser(r.id,d.status);controls.append(roleSelect,btn);row.append(info,controls);users.append(row);});
   }catch(e){console.error(e);pending.textContent="Could not load requests. Check Firestore rules.";users.textContent="Could not load users.";}
 };
 window.sipdulaApproveTeacher=async uid=>{
