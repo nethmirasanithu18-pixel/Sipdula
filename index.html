@@ -3647,6 +3647,27 @@ window.saveNewGradeClass = async () => {
 };
 
 
+
+
+/* APPROVED TEACHERS GROUP CHAT */
+let sipdulaChatUnsubscribe=null;
+window.openSipdulaTeacherChat=async()=>{
+ const user=auth.currentUser,p=sipdulaCurrentProfile;
+ const isOwner=user?.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;
+ if(!user||(!isOwner&&!(p?.role==="teacher"&&p?.status==="active"))){alert("Owner or approved teachers only.");return;}
+ sipdulaHide("sipdulaAccountModal");sipdulaShow("sipdulaTeacherChat");
+ const box=sipdulaById("sipdulaChatMessages");box.innerHTML="<p>Loading messages…</p>";
+ if(sipdulaChatUnsubscribe)sipdulaChatUnsubscribe();
+ sipdulaChatUnsubscribe=onSnapshot(query(collection(db,"teacherChat"),orderBy("createdAt","asc")),snap=>{
+  box.innerHTML="";snap.forEach(item=>{const d=item.data(),el=document.createElement("div");el.className="sipdula-chat-msg"+(d.uid===auth.currentUser?.uid?" mine":"");const n=document.createElement("b");n.textContent=d.displayName||"Teacher";const t=document.createElement("div");t.textContent=d.text||"";const m=document.createElement("small");m.textContent=(d.email||"")+" · "+(d.createdAt?.toDate?d.createdAt.toDate().toLocaleString():"Sending…");el.append(n,t,m);box.append(el);});box.scrollTop=box.scrollHeight;
+ },err=>{console.error(err);box.innerHTML="<p>Chat access denied. Publish the updated Firestore Rules.</p>";});
+};
+window.closeSipdulaTeacherChat=()=>{if(sipdulaChatUnsubscribe){sipdulaChatUnsubscribe();sipdulaChatUnsubscribe=null;}sipdulaHide("sipdulaTeacherChat");};
+sipdulaById("sipdulaChatForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();const user=auth.currentUser,textValue=sipdulaById("sipdulaChatInput").value.trim(),input=sipdulaById("sipdulaChatInput");
+ if(!textValue)return;const isOwner=user?.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;if(!user||(!isOwner&&!(sipdulaCurrentProfile?.role==="teacher"&&sipdulaCurrentProfile?.status==="active"))){alert("Owner or approved teachers only.");return;}
+ input.value="";try{await addDoc(collection(db,"teacherChat"),{uid:user.uid,email:user.email,displayName:sipdulaCurrentProfile.displayName||user.displayName||"Teacher",photoURL:sipdulaCurrentProfile.photoURL||user.photoURL||"",text:textValue,createdAt:serverTimestamp()});}catch(err){console.error(err);alert("Message not sent. Check Firestore Rules.");input.value=textValue;}
+});
 </script>
 
 
@@ -3862,25 +3883,7 @@ document.addEventListener('click',function(event){
 });
 document.addEventListener('keydown',function(event){if(event.key==='Escape')closeMobileMenu();});
 
-/* APPROVED TEACHERS GROUP CHAT */
-let sipdulaChatUnsubscribe=null;
-window.openSipdulaTeacherChat=async()=>{
- const user=auth.currentUser,p=sipdulaCurrentProfile;
- const isOwner=user?.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;
- if(!user||(!isOwner&&!(p?.role==="teacher"&&p?.status==="active"))){alert("Owner or approved teachers only.");return;}
- sipdulaHide("sipdulaAccountModal");sipdulaShow("sipdulaTeacherChat");
- const box=sipdulaById("sipdulaChatMessages");box.innerHTML="<p>Loading messages…</p>";
- if(sipdulaChatUnsubscribe)sipdulaChatUnsubscribe();
- sipdulaChatUnsubscribe=onSnapshot(query(collection(db,"teacherChat"),orderBy("createdAt","asc")),snap=>{
-  box.innerHTML="";snap.forEach(item=>{const d=item.data(),el=document.createElement("div");el.className="sipdula-chat-msg"+(d.uid===auth.currentUser?.uid?" mine":"");const n=document.createElement("b");n.textContent=d.displayName||"Teacher";const t=document.createElement("div");t.textContent=d.text||"";const m=document.createElement("small");m.textContent=(d.email||"")+" · "+(d.createdAt?.toDate?d.createdAt.toDate().toLocaleString():"Sending…");el.append(n,t,m);box.append(el);});box.scrollTop=box.scrollHeight;
- },err=>{console.error(err);box.innerHTML="<p>Chat access denied. Publish the updated Firestore Rules.</p>";});
-};
-window.closeSipdulaTeacherChat=()=>{if(sipdulaChatUnsubscribe){sipdulaChatUnsubscribe();sipdulaChatUnsubscribe=null;}sipdulaHide("sipdulaTeacherChat");};
-sipdulaById("sipdulaChatForm")?.addEventListener("submit",async e=>{
- e.preventDefault();const user=auth.currentUser,textValue=sipdulaById("sipdulaChatInput").value.trim(),input=sipdulaById("sipdulaChatInput");
- if(!textValue)return;const isOwner=user?.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;if(!user||(!isOwner&&!(sipdulaCurrentProfile?.role==="teacher"&&sipdulaCurrentProfile?.status==="active"))){alert("Owner or approved teachers only.");return;}
- input.value="";try{await addDoc(collection(db,"teacherChat"),{uid:user.uid,email:user.email,displayName:sipdulaCurrentProfile.displayName||user.displayName||"Teacher",photoURL:sipdulaCurrentProfile.photoURL||user.photoURL||"",text:textValue,createdAt:serverTimestamp()});}catch(err){console.error(err);alert("Message not sent. Check Firestore Rules.");input.value=textValue;}
-});
+
 </script>
 </body>
 </html>
