@@ -983,7 +983,7 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
         <a href="#notice">NOTICE</a>
         <a href="#contact">CONTACT</a>
         <a href="#future">FUTURE</a>
-        <button type="button" class="sipdula-settings-nav" onclick="openSipdulaSettings()">⚙ SETTINGS</button>
+        <button type="button" class="sipdula-settings-nav" style="display:none" onclick="openSipdulaSettings()">⚙ SETTINGS</button>
     </div>
 
     <button type="button" class="sipdula-signin-nav" onclick="sipdulaOpenAccountOrLogin()" aria-label="Sign in to SIPDULA">SIGN IN</button>
@@ -996,7 +996,7 @@ button:disabled { opacity: .56; cursor: not-allowed; transform: none; box-shadow
         <a href="#notice" onclick="closeMobileMenu()">NOTICE</a>
         <a href="#contact" onclick="closeMobileMenu()">CONTACT</a>
         <a href="#future" onclick="closeMobileMenu()">FUTURE</a>
-        <button type="button" class="sipdula-settings-nav" onclick="closeMobileMenu();openSipdulaSettings()">⚙ SETTINGS</button>
+        <button type="button" class="sipdula-settings-nav" style="display:none" onclick="closeMobileMenu();openSipdulaSettings()">⚙ SETTINGS</button>
         <button type="button" class="sipdula-signin-mobile" onclick="closeMobileMenu();sipdulaOpenAccountOrLogin()">SIGN IN</button>
     </div>
 
@@ -2897,7 +2897,7 @@ window.sipdulaOpenAccount=async()=>{
   const actions=sipdulaById("sipdulaAccountActions");actions.innerHTML="";
   if(p.role==="owner") actions.innerHTML='<button onclick="sipdulaOpenOwner()">OWNER DASHBOARD</button><button onclick="openSipdulaSettings()">WEBSITE SETTINGS</button>';
   else if(p.role==="teacher_pending") actions.innerHTML='<button disabled style="opacity:.65">WAITING FOR OWNER APPROVAL</button>';
-  else if(p.role==="teacher"&&p.status==="active") actions.innerHTML='<button onclick="openSipdulaSettings()">TEACHER SETTINGS</button>';
+  
   actions.innerHTML+='<button class="secondary" onclick="sipdulaGoogleSignOut()">SIGN OUT</button>';
   sipdulaById("sipdulaAccountMessage").textContent=p.status==="disabled"?"This account has been disabled. Contact SIPDULA Owner.":"";
   sipdulaShow("sipdulaAccountModal");
@@ -3193,7 +3193,9 @@ async function loadAuthorizedEmails(){
 const SIPDULA_ADMIN_EMAIL = ADMIN_EMAIL.toLowerCase();
 const sipdulaRequireEditor = () => {
   const user = auth.currentUser;
-  if (!user || !user.email) throw new Error("Please sign in with an authorized Firebase email.");
+  if (!user || user.email?.toLowerCase() !== SIPDULA_OWNER_EMAIL) {
+    throw new Error("Only the SIPDULA Owner can access Settings or make website changes.");
+  }
   return user;
 };
 const sipdulaAudit = async (user, action, details) => addDoc(collection(db, "editHistory"), {
@@ -3337,24 +3339,20 @@ onAuthStateChanged(auth, user => {
   const label = user ? 'ACCOUNT' : 'SIGN IN';
   if (signInButton) signInButton.textContent = label;
   if (mobileSignInButton) mobileSignInButton.textContent = label;
+  const isOwner = !!user && user.email?.toLowerCase() === SIPDULA_OWNER_EMAIL;
+  document.querySelectorAll('.sipdula-settings-nav').forEach(button => {
+    button.style.display = isOwner ? '' : 'none';
+  });
+  if (!isOwner) window.closeSipdulaSettings();
 });
 window.sipdulaCanManage = async () => {
   const user = auth.currentUser;
   if (!user) { window.openLogin(); return false; }
-  if (user.email?.toLowerCase() === SIPDULA_OWNER_EMAIL) return true;
-  try {
-    const profile = await getDoc(doc(db, "users", user.uid));
-    if (!profile.exists()) return false;
-    const data = profile.data();
-    return data.status === "active" && data.role === "teacher";
-  } catch (error) {
-    console.error("Permission check failed", error);
-    return false;
-  }
+  return user.email?.toLowerCase() === SIPDULA_OWNER_EMAIL;
 };
 window.openSipdulaSettings = async () => {
   if (!(await window.sipdulaCanManage())) {
-    alert("Settings access is only for the SIPDULA Owner and Owner-approved Teachers.");
+    alert("Settings access is only for the SIPDULA Owner.");
     return;
   }
   document.getElementById("sipdulaSettingsPasswordBox").style.display = "none";
@@ -3379,10 +3377,20 @@ window.launchSipdulaSetting = async which => {
 
 window.editSipdulaClassTime = () => {
   if (!auth.currentUser) { window.openLogin(); return; }
+  if (auth.currentUser.email?.toLowerCase() !== SIPDULA_OWNER_EMAIL) {
+    alert("Only the SIPDULA Owner can access Settings.");
+    return;
+  }
+  if (!auth.currentUser) { window.openLogin(); return; }
   document.getElementById("classTimeEditMessage").textContent = "";
   document.getElementById("classTimeEditModal").style.display = "flex";
 };
 window.editSipdulaPrimaryClassTime = () => {
+  if (!auth.currentUser) { window.openLogin(); return; }
+  if (auth.currentUser.email?.toLowerCase() !== SIPDULA_OWNER_EMAIL) {
+    alert("Only the SIPDULA Owner can access Settings.");
+    return;
+  }
   if (!auth.currentUser) { window.openLogin(); return; }
   const select = document.getElementById("primaryTimeTeacher");
   select.value = primaryTeachers[0].name;
@@ -3408,6 +3416,11 @@ window.loadSipdulaPrimarySelectedTime = () => {
   document.getElementById("primaryTimeNewTime").value = item && item.time !== "Coming Soon" ? (item.time || "") : "";
 };
 window.openAddGradeClass = () => {
+  if (!auth.currentUser) { window.openLogin(); return; }
+  if (auth.currentUser.email?.toLowerCase() !== SIPDULA_OWNER_EMAIL) {
+    alert("Only the SIPDULA Owner can access Settings.");
+    return;
+  }
   if (!auth.currentUser) { window.openLogin(); return; }
   const modal = document.getElementById("addGradeClassModal");
   modal.style.display = "flex";
@@ -3519,6 +3532,11 @@ window.deleteSipdulaPost = async id => {
 };
 window.openNoticeEditor = () => {
   if (!auth.currentUser) { window.openLogin(); return; }
+  if (auth.currentUser.email?.toLowerCase() !== SIPDULA_OWNER_EMAIL) {
+    alert("Only the SIPDULA Owner can access Settings.");
+    return;
+  }
+  if (!auth.currentUser) { window.openLogin(); return; }
   const area = document.getElementById("noticeEditorArea");
   area.closest(".admin-panel")?.style.setProperty("display", "block", "important");
   area.style.display = "block";
@@ -3526,6 +3544,11 @@ window.openNoticeEditor = () => {
   area.scrollIntoView({behavior:"smooth", block:"center"});
 };
 window.openSipdulaPostEditor = () => {
+  if (!auth.currentUser) { window.openLogin(); return; }
+  if (auth.currentUser.email?.toLowerCase() !== SIPDULA_OWNER_EMAIL) {
+    alert("Only the SIPDULA Owner can access Settings.");
+    return;
+  }
   if (!auth.currentUser) { window.openLogin(); return; }
   document.getElementById("sipdulaPostMessage").textContent = "";
   document.getElementById("sipdulaPostModal").style.display = "flex";
