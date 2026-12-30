@@ -4272,5 +4272,70 @@ document.addEventListener('keydown',function(event){if(event.key==='Escape')clos
 
 
 </script>
+
+<!-- NETHMIRA ANALYTICS: SIPDULA VISITOR TRACKING -->
+<script>
+(function () {
+  "use strict";
+
+  const TRACKING_ENDPOINT = "https://nethmirasanithu18.pythonanywhere.com/track";
+  const VISITOR_STORAGE_KEY = "nethmira_analytics_visitor_id";
+
+  function getVisitorId() {
+    try {
+      let id = localStorage.getItem(VISITOR_STORAGE_KEY);
+      if (!id) {
+        id = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : "v-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+        localStorage.setItem(VISITOR_STORAGE_KEY, id);
+      }
+      return id;
+    } catch (error) {
+      // If storage is unavailable, use a temporary ID for this page view.
+      return "v-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    }
+  }
+
+  function trackPageView() {
+    const payload = {
+      visitor_id: getVisitorId(),
+      page: window.location.pathname || "/",
+      referrer: ""
+    };
+
+    // Store only the referrer's origin, not its full URL or query parameters.
+    try {
+      if (document.referrer) {
+        payload.referrer = new URL(document.referrer).origin;
+      }
+    } catch (error) {}
+
+    const body = JSON.stringify(payload);
+
+    // text/plain is a CORS "simple request", so the GitHub Pages site
+    // can send the event without an OPTIONS preflight.
+    try {
+      fetch(TRACKING_ENDPOINT, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: body,
+        keepalive: true,
+        credentials: "omit",
+        cache: "no-store"
+      }).catch(function () {});
+    } catch (error) {}
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", trackPageView, { once: true });
+  } else {
+    trackPageView();
+  }
+})();
+</script>
+<!-- END NETHMIRA ANALYTICS -->
+
 </body>
 </html>
