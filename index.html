@@ -874,6 +874,16 @@ body{isolation:isolate;background:#000000!important}
 .sipdula-chat-compose button{width:46px;height:46px;flex:0 0 46px;border-radius:50%;padding:0;border:0;background:#00a884;color:white;font-size:20px;cursor:pointer}
 .sipdula-chat-compose button:disabled{opacity:.55;cursor:wait}
 .sipdula-chat-compose .chat-emoji-trigger{background:#263840;color:#d9e8e8;font-size:25px}
+.sipdula-chat-tools{opacity:1;gap:6px;flex-wrap:wrap}
+.sipdula-chat-tools button{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);padding:5px 8px;border-radius:14px;font-size:11px;transition:transform .16s,background .16s}
+.sipdula-chat-tools button:active{transform:scale(.94)}
+.sipdula-message-reaction-picker{display:flex;flex-wrap:wrap;gap:4px;padding:7px;margin-top:7px;border-radius:18px;background:#0d202c;border:1px solid #315366;box-shadow:0 8px 24px #0007}
+.sipdula-message-reaction-picker button{border:0;border-radius:10px;background:#1b3444;padding:5px 7px;font-size:19px;cursor:pointer}
+.sipdula-reaction-strip{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.sipdula-reaction-strip span{border:1px solid #ffffff20;background:#102a38;border-radius:12px;padding:2px 7px;font-size:11px}
+.chat-ticks{border:0;background:transparent;color:#6bdcff;font-size:12px;cursor:pointer;padding:0 2px}
+.sipdula-chat-send.sending,#sipdulaChatSend.sending{transform:scale(.92);opacity:.7}
+
 .chat-loading,.chat-empty,.chat-error{text-align:center;color:#b9c9cd;padding:24px;font-size:13px}
 .chat-error{color:#ffaaaa}
 @media(max-width:600px){.sipdula-chat-card{height:100dvh;width:100%;border-radius:0;border:0}.sipdula-chat-row{max-width:97%}.sipdula-chat-messages{padding:12px 8px}.sipdula-chat-avatar{width:29px;height:29px;flex-basis:29px}.sipdula-chat-msg{max-width:calc(100% - 35px)}}
@@ -1898,7 +1908,8 @@ import {
     deleteDoc,
     getDocs,
     getDoc,
-    updateDoc
+    updateDoc,
+    arrayUnion
 }
 from
 "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
@@ -3935,7 +3946,7 @@ window.openSipdulaClassDeleteManager = async () => {
 };
 window.closeSipdulaClassDeleteManager = () => { document.getElementById("sipdulaClassDeleteModal").style.display = "none"; };
 
-/* SIPDULA WHATSAPP-STYLE TEACHERS GROUP CHAT */
+/* SIPDULA MODERN GROUP CHAT: reactions, read receipts and live send state */
 let sipdulaChatUnsubscribe=null;
 let sipdulaChatReplyTarget=null;
 const sipdulaChatEmojis=["😀","😂","🥰","😍","😊","👍","👏","❤️","🔥","🎉","🙏","🤔","😢","😎","💯","🌹"];
@@ -3953,6 +3964,16 @@ window.sipdulaDeleteChatMessage=async(id)=>{
  if(!confirm("Delete this message for everyone?"))return;
  try{await deleteDoc(doc(db,"teacherChat",id));}catch(err){console.error(err);alert("Could not delete message. Check Firestore Rules.");}
 };
+window.sipdulaReactToChatMessage=async(id,emoji)=>{
+ const user=auth.currentUser,profile=sipdulaCurrentProfile||{};
+ if(!user)return;
+ try{await updateDoc(doc(db,"teacherChat",id),{["reactions."+user.uid]:emoji});}
+ catch(err){console.error(err);alert("Reaction could not be saved. Update Firestore Rules for chat reactions.");}
+};
+window.sipdulaShowSeenBy=(names)=>{
+ const clean=names.filter(Boolean);
+ alert(clean.length?"Seen by:\n"+clean.join("\n"):"No one has seen this message yet.");
+};
 window.openSipdulaTeacherChat=async()=>{
  const user=auth.currentUser,p=sipdulaCurrentProfile,isOwner=user?.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;
  if(!user||(!isOwner&&!(p?.role==="teacher"&&p?.status==="active"))){alert("Owner or approved teachers only.");return;}
@@ -3964,22 +3985,27 @@ window.openSipdulaTeacherChat=async()=>{
   if(snap.empty){box.innerHTML='<div class="chat-empty">👋 Welcome to SIPDULA Teachers Group!<br>Start a conversation.</div>';return;}
   snap.forEach(item=>{
    const d=item.data(),mine=d.uid===auth.currentUser?.uid;
+   const seen=Array.isArray(d.seenBy)?d.seenBy:[];
+   if(!mine && !seen.some(x=>x.uid===user.uid)){
+    updateDoc(doc(db,"teacherChat",item.id),{seenBy:arrayUnion({uid:user.uid,name:p?.displayName||user.displayName||user.email||"Member"})}).catch(err=>console.warn("Read receipt update failed",err));
+   }
    const row=document.createElement("div");row.className="sipdula-chat-row"+(mine?" mine":"");
    const avatar=document.createElement("div");avatar.className="sipdula-chat-avatar";
-   if(d.photoURL){const img=document.createElement("img");img.src=d.photoURL;img.alt=(d.displayName||"Member")+" profile";img.referrerPolicy="no-referrer";avatar.append(img);}
-   else avatar.textContent=(d.displayName||"S").trim().charAt(0).toUpperCase();
+   if(d.photoURL){const img=document.createElement("img");img.src=d.photoURL;img.alt=(d.displayName||"Member")+" profile";img.referrerPolicy="no-referrer";avatar.append(img);}else avatar.textContent=(d.displayName||"S").trim().charAt(0).toUpperCase();
    const el=document.createElement("div");el.className="sipdula-chat-msg"+(mine?" mine":"");
    const name=document.createElement("b");name.className="sipdula-chat-name";name.textContent=mine?"You":(d.displayName||"Teacher");el.append(name);
    if(d.replyTo){const quote=document.createElement("div");quote.className="sipdula-chat-quote";const qn=document.createElement("b");qn.textContent=d.replyTo.name||"Teacher";const qt=document.createElement("span");qt.textContent=d.replyTo.text||"";quote.append(qn,qt);el.append(quote);}
    const t=document.createElement("div");t.className="sipdula-chat-text";t.textContent=d.text||"";
    const meta=document.createElement("div");meta.className="sipdula-chat-meta";
-   const tm=document.createElement("small");tm.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"Sending…";
-   meta.append(tm);if(mine){const ticks=document.createElement("span");ticks.className="chat-ticks";ticks.textContent="✓✓";meta.append(ticks);}
+   const tm=document.createElement("small");tm.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"Sending…";meta.append(tm);
+   if(mine){const ticks=document.createElement("button");ticks.type="button";ticks.className="chat-ticks";ticks.textContent=seen.length?"✓✓":"✓";ticks.title=seen.length?"Seen by "+seen.map(x=>x.name).filter(Boolean).join(", "):"Sent";ticks.addEventListener("click",()=>window.sipdulaShowSeenBy(seen.map(x=>x.name)));meta.append(ticks);}
    el.append(t,meta);
+   const reactions=d.reactions&&typeof d.reactions==="object"?Object.values(d.reactions):[];
+   if(reactions.length){const strip=document.createElement("div");strip.className="sipdula-reaction-strip";const counts={};reactions.forEach(x=>counts[x]=(counts[x]||0)+1);Object.entries(counts).forEach(([emoji,count])=>{const chip=document.createElement("span");chip.textContent=emoji+" "+count;strip.append(chip);});el.append(strip);}
    const tools=document.createElement("div");tools.className="sipdula-chat-tools";
-   const reply=document.createElement("button");reply.type="button";reply.title="Reply";reply.textContent="↩";reply.addEventListener("click",()=>sipdulaChatSetReply({id:item.id,displayName:d.displayName,text:d.text}));tools.append(reply);
-   const emoji=document.createElement("button");emoji.type="button";emoji.title="React with emoji";emoji.textContent="☺";emoji.addEventListener("click",()=>{sipdulaChatSetReply({id:item.id,displayName:d.displayName,text:d.text});sipdulaToggleChatEmoji();});tools.append(emoji);
-   if(isOwner){const del=document.createElement("button");del.type="button";del.title="Delete for everyone";del.textContent="🗑";del.addEventListener("click",()=>window.sipdulaDeleteChatMessage(item.id));tools.append(del);}
+   const reply=document.createElement("button");reply.type="button";reply.title="Reply";reply.textContent="↩ Reply";reply.addEventListener("click",()=>sipdulaChatSetReply({id:item.id,displayName:d.displayName,text:d.text}));tools.append(reply);
+   const react=document.createElement("button");react.type="button";react.title="React";react.textContent="☺ React";react.addEventListener("click",()=>{const picker=document.createElement("div");picker.className="sipdula-message-reaction-picker";sipdulaChatEmojis.slice(0,12).forEach(emoji=>{const b=document.createElement("button");b.type="button";b.textContent=emoji;b.addEventListener("click",()=>{window.sipdulaReactToChatMessage(item.id,emoji);picker.remove();});picker.append(b);});const old=el.querySelector(".sipdula-message-reaction-picker");if(old)old.remove();else el.append(picker);});tools.append(react);
+   if(isOwner){const del=document.createElement("button");del.type="button";del.title="Delete for everyone";del.textContent="🗑 Delete";del.addEventListener("click",()=>window.sipdulaDeleteChatMessage(item.id));tools.append(del);}
    el.append(tools);row.append(avatar,el);box.append(row);
   });
   box.scrollTop=box.scrollHeight;
@@ -3991,14 +4017,13 @@ sipdulaById("sipdulaChatForm")?.addEventListener("submit",async e=>{
  const isOwner=user?.email?.toLowerCase()===SIPDULA_OWNER_EMAIL;
  if(!textValue)return;
  if(!user||(!isOwner&&!(sipdulaCurrentProfile?.role==="teacher"&&sipdulaCurrentProfile?.status==="active"))){alert("Owner or approved teachers only.");return;}
- const profile=sipdulaCurrentProfile||{},sendButton=sipdulaById("sipdulaChatSend");if(sendButton)sendButton.disabled=true;
+ const profile=sipdulaCurrentProfile||{},sendButton=sipdulaById("sipdulaChatSend");if(sendButton){sendButton.disabled=true;sendButton.classList.add("sending");}
  try{
-  await addDoc(collection(db,"teacherChat"),{uid:user.uid,email:user.email,displayName:profile.displayName||user.displayName||"SIPDULA Member",photoURL:profile.photoURL||user.photoURL||"",text:textValue,replyTo:sipdulaChatReplyTarget?{name:sipdulaChatReplyTarget.name,text:sipdulaChatReplyTarget.text}:null,createdAt:serverTimestamp()});
+  await addDoc(collection(db,"teacherChat"),{uid:user.uid,email:user.email,displayName:profile.displayName||user.displayName||"SIPDULA Member",photoURL:profile.photoURL||user.photoURL||"",text:textValue,replyTo:sipdulaChatReplyTarget?{name:sipdulaChatReplyTarget.name,text:sipdulaChatReplyTarget.text}:null,reactions:{},seenBy:[],createdAt:serverTimestamp()});
   input.value="";window.sipdulaCancelChatReply();
  }catch(err){console.error(err);alert("Message not sent. Check Firestore Rules.");}
- finally{if(sendButton)sendButton.disabled=false;input.focus();}
+ finally{if(sendButton){sendButton.disabled=false;sendButton.classList.remove("sending");}input.focus();}
 });
-
 const sipdulaEmojiPicker=sipdulaById("sipdulaChatEmojiPicker");
 if(sipdulaEmojiPicker){sipdulaChatEmojis.forEach(emoji=>{const b=document.createElement("button");b.type="button";b.textContent=emoji;b.addEventListener("click",()=>window.sipdulaInsertChatEmoji(emoji));sipdulaEmojiPicker.append(b);});}
 
